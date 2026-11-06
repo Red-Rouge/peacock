@@ -33,13 +33,9 @@ const Map<SubTeam, String> subTeamIconUrlMap = {
   SubTeam.none: '',
 };
 
-/// 小队（母队下的分组）
+/// 小队
 class SubTeamGroup {
-  const SubTeamGroup(
-    this.members, {
-    required this.url,
-    required this.teamName,
-  });
+  const SubTeamGroup(this.members, {required this.url, required this.teamName});
 
   final List<Member> members;
   final String url;
@@ -91,23 +87,23 @@ class BaseTeam {
 
 class MuseTeam extends BaseTeam {
   MuseTeam(super.members)
-      : super(url: teamIconUrlMap[MuseTeam]!, teamName: 'μ\'s');
+    : super(url: teamIconUrlMap[MuseTeam]!, teamName: 'μ\'s');
 
   SubTeamGroup get printemps => SubTeamGroup(
-        allMembers.where((e) => e.subTeam == SubTeam.printemps).toList(),
-        url: subTeamIconUrlMap[SubTeam.printemps]!,
-        teamName: 'Printemps',
-      );
+    allMembers.where((e) => e.subTeam == SubTeam.printemps).toList(),
+    url: subTeamIconUrlMap[SubTeam.printemps]!,
+    teamName: 'Printemps',
+  );
   SubTeamGroup get lilyWhite => SubTeamGroup(
-        allMembers.where((e) => e.subTeam == SubTeam.lilyWhite).toList(),
-        url: subTeamIconUrlMap[SubTeam.lilyWhite]!,
-        teamName: 'Lily White',
-      );
+    allMembers.where((e) => e.subTeam == SubTeam.lilyWhite).toList(),
+    url: subTeamIconUrlMap[SubTeam.lilyWhite]!,
+    teamName: 'Lily White',
+  );
   SubTeamGroup get bibi => SubTeamGroup(
-        allMembers.where((e) => e.subTeam == SubTeam.bibi).toList(),
-        url: subTeamIconUrlMap[SubTeam.bibi]!,
-        teamName: 'BiBi',
-      );
+    allMembers.where((e) => e.subTeam == SubTeam.bibi).toList(),
+    url: subTeamIconUrlMap[SubTeam.bibi]!,
+    teamName: 'BiBi',
+  );
 
   @override
   List<SubTeamGroup> get subTeams => [printemps, lilyWhite, bibi];
@@ -115,23 +111,23 @@ class MuseTeam extends BaseTeam {
 
 class AqoursTeam extends BaseTeam {
   AqoursTeam(super.members)
-      : super(url: teamIconUrlMap[AqoursTeam]!, teamName: 'Aqours');
+    : super(url: teamIconUrlMap[AqoursTeam]!, teamName: 'Aqours');
 
   SubTeamGroup get cyaRon => SubTeamGroup(
-        allMembers.where((e) => e.subTeam == SubTeam.cyaRon).toList(),
-        url: subTeamIconUrlMap[SubTeam.cyaRon]!,
-        teamName: 'CyaRon',
-      );
+    allMembers.where((e) => e.subTeam == SubTeam.cyaRon).toList(),
+    url: subTeamIconUrlMap[SubTeam.cyaRon]!,
+    teamName: 'CyaRon',
+  );
   SubTeamGroup get azalea => SubTeamGroup(
-        allMembers.where((e) => e.subTeam == SubTeam.azalea).toList(),
-        url: subTeamIconUrlMap[SubTeam.azalea]!,
-        teamName: 'Azalea',
-      );
+    allMembers.where((e) => e.subTeam == SubTeam.azalea).toList(),
+    url: subTeamIconUrlMap[SubTeam.azalea]!,
+    teamName: 'Azalea',
+  );
   SubTeamGroup get guiltyKiss => SubTeamGroup(
-        allMembers.where((e) => e.subTeam == SubTeam.guiltyKiss).toList(),
-        url: subTeamIconUrlMap[SubTeam.guiltyKiss]!,
-        teamName: 'Guilty Kiss',
-      );
+    allMembers.where((e) => e.subTeam == SubTeam.guiltyKiss).toList(),
+    url: subTeamIconUrlMap[SubTeam.guiltyKiss]!,
+    teamName: 'Guilty Kiss',
+  );
 
   @override
   List<SubTeamGroup> get subTeams => [cyaRon, azalea, guiltyKiss];
@@ -139,28 +135,28 @@ class AqoursTeam extends BaseTeam {
 
 class NijigasakiTeam extends BaseTeam {
   NijigasakiTeam(super.members)
-      : super(url: teamIconUrlMap[NijigasakiTeam]!, teamName: '虹ヶ咲');
+    : super(url: teamIconUrlMap[NijigasakiTeam]!, teamName: '虹ヶ咲');
 
   SubTeamGroup get azuna => SubTeamGroup(
-        allMembers.where((e) => e.subTeam == SubTeam.azuna).toList(),
-        url: subTeamIconUrlMap[SubTeam.azuna]!,
-        teamName: 'Azuna',
-      );
+    allMembers.where((e) => e.subTeam == SubTeam.azuna).toList(),
+    url: subTeamIconUrlMap[SubTeam.azuna]!,
+    teamName: 'Azuna',
+  );
   SubTeamGroup get qu4rtz => SubTeamGroup(
-        allMembers.where((e) => e.subTeam == SubTeam.qu4rtz).toList(),
-        url: subTeamIconUrlMap[SubTeam.qu4rtz]!,
-        teamName: 'Qu4rtz',
-      );
+    allMembers.where((e) => e.subTeam == SubTeam.qu4rtz).toList(),
+    url: subTeamIconUrlMap[SubTeam.qu4rtz]!,
+    teamName: 'Qu4rtz',
+  );
   SubTeamGroup get diverdiva => SubTeamGroup(
-        allMembers.where((e) => e.subTeam == SubTeam.diverdiva).toList(),
-        url: subTeamIconUrlMap[SubTeam.diverdiva]!,
-        teamName: 'DiverDiva',
-      );
+    allMembers.where((e) => e.subTeam == SubTeam.diverdiva).toList(),
+    url: subTeamIconUrlMap[SubTeam.diverdiva]!,
+    teamName: 'DiverDiva',
+  );
   SubTeamGroup get r3birth => SubTeamGroup(
-        allMembers.where((e) => e.subTeam == SubTeam.r3birth).toList(),
-        url: subTeamIconUrlMap[SubTeam.r3birth]!,
-        teamName: 'R3birth',
-      );
+    allMembers.where((e) => e.subTeam == SubTeam.r3birth).toList(),
+    url: subTeamIconUrlMap[SubTeam.r3birth]!,
+    teamName: 'R3birth',
+  );
 
   @override
   List<SubTeamGroup> get subTeams => [azuna, qu4rtz, diverdiva, r3birth];
@@ -168,23 +164,23 @@ class NijigasakiTeam extends BaseTeam {
 
 class LiellaTeam extends BaseTeam {
   LiellaTeam(super.members)
-      : super(url: teamIconUrlMap[LiellaTeam]!, teamName: 'Liella');
+    : super(url: teamIconUrlMap[LiellaTeam]!, teamName: 'Liella');
 
   SubTeamGroup get catchu => SubTeamGroup(
-        allMembers.where((e) => e.subTeam == SubTeam.catchu).toList(),
-        url: subTeamIconUrlMap[SubTeam.catchu]!,
-        teamName: 'CatChu',
-      );
+    allMembers.where((e) => e.subTeam == SubTeam.catchu).toList(),
+    url: subTeamIconUrlMap[SubTeam.catchu]!,
+    teamName: 'CatChu',
+  );
   SubTeamGroup get kaleidosCore => SubTeamGroup(
-        allMembers.where((e) => e.subTeam == SubTeam.kaleidosCore).toList(),
-        url: subTeamIconUrlMap[SubTeam.kaleidosCore]!,
-        teamName: 'Kaleidos Core',
-      );
+    allMembers.where((e) => e.subTeam == SubTeam.kaleidosCore).toList(),
+    url: subTeamIconUrlMap[SubTeam.kaleidosCore]!,
+    teamName: 'Kaleidos Core',
+  );
   SubTeamGroup get syncri5e => SubTeamGroup(
-        allMembers.where((e) => e.subTeam == SubTeam.syncri5e).toList(),
-        url: subTeamIconUrlMap[SubTeam.syncri5e]!,
-        teamName: '5yncri5e',
-      );
+    allMembers.where((e) => e.subTeam == SubTeam.syncri5e).toList(),
+    url: subTeamIconUrlMap[SubTeam.syncri5e]!,
+    teamName: '5yncri5e',
+  );
 
   @override
   List<SubTeamGroup> get subTeams => [catchu, kaleidosCore, syncri5e];
@@ -192,44 +188,44 @@ class LiellaTeam extends BaseTeam {
 
 class HasunosoraTeam extends BaseTeam {
   HasunosoraTeam(super.members)
-      : super(url: teamIconUrlMap[HasunosoraTeam]!, teamName: '蓮ノ空');
+    : super(url: teamIconUrlMap[HasunosoraTeam]!, teamName: '蓮ノ空');
 
   SubTeamGroup get ceriseBouquet => SubTeamGroup(
-        allMembers.where((e) => e.subTeam == SubTeam.ceriseBouquet).toList(),
-        url: subTeamIconUrlMap[SubTeam.ceriseBouquet]!,
-        teamName: 'Cerise Bouquet',
-      );
+    allMembers.where((e) => e.subTeam == SubTeam.ceriseBouquet).toList(),
+    url: subTeamIconUrlMap[SubTeam.ceriseBouquet]!,
+    teamName: 'Cerise Bouquet',
+  );
   SubTeamGroup get dollchestra => SubTeamGroup(
-        allMembers.where((e) => e.subTeam == SubTeam.dollchestra).toList(),
-        url: subTeamIconUrlMap[SubTeam.dollchestra]!,
-        teamName: 'Dollchestra',
-      );
+    allMembers.where((e) => e.subTeam == SubTeam.dollchestra).toList(),
+    url: subTeamIconUrlMap[SubTeam.dollchestra]!,
+    teamName: 'Dollchestra',
+  );
   SubTeamGroup get miraCraPark => SubTeamGroup(
-        allMembers.where((e) => e.subTeam == SubTeam.miraCraPark).toList(),
-        url: subTeamIconUrlMap[SubTeam.miraCraPark]!,
-        teamName: 'Mira Cra Park',
-      );
+    allMembers.where((e) => e.subTeam == SubTeam.miraCraPark).toList(),
+    url: subTeamIconUrlMap[SubTeam.miraCraPark]!,
+    teamName: 'Mira Cra Park',
+  );
   SubTeamGroup get edelNote => SubTeamGroup(
-        allMembers.where((e) => e.subTeam == SubTeam.edelNote).toList(),
-        url: subTeamIconUrlMap[SubTeam.edelNote]!,
-        teamName: 'Edel Note',
-      );
+    allMembers.where((e) => e.subTeam == SubTeam.edelNote).toList(),
+    url: subTeamIconUrlMap[SubTeam.edelNote]!,
+    teamName: 'Edel Note',
+  );
 
   @override
   List<SubTeamGroup> get subTeams => [
-        ceriseBouquet,
-        dollchestra,
-        miraCraPark,
-        edelNote,
-      ];
+    ceriseBouquet,
+    dollchestra,
+    miraCraPark,
+    edelNote,
+  ];
 }
 
 class BluebirdTeam extends BaseTeam {
   BluebirdTeam(super.members)
-      : super(url: teamIconUrlMap[BluebirdTeam]!, teamName: 'Bluebird');
+    : super(url: teamIconUrlMap[BluebirdTeam]!, teamName: 'Bluebird');
 }
 
 class GmsTeam extends BaseTeam {
   GmsTeam(super.members)
-      : super(url: teamIconUrlMap[GmsTeam]!, teamName: 'Gms');
+    : super(url: teamIconUrlMap[GmsTeam]!, teamName: 'Gms');
 }

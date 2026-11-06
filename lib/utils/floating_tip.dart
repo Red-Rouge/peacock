@@ -64,7 +64,7 @@ void _floatingTip(
 
           // 悬浮消息组件
           Positioned(
-            // 计算消息位置（考虑键盘高度）
+            // 计算消息位置
             top:
                 screenHeight * 6 / 7 - MediaQuery.of(context).viewInsets.bottom,
             left: 0,

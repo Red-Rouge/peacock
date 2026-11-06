@@ -4,10 +4,11 @@ import 'package:flutter/foundation.dart';
 class BleLog {
   BleLog._();
 
-  /// 输出一条蓝牙日志，如 `[12:03:45.678][蓝牙设备] 已连接: xxx`
+  /// 输出一条蓝牙日志
   static void log(String tag, String msg) {
     final t = DateTime.now();
-    final stamp = '${t.hour.toString().padLeft(2, '0')}:'
+    final stamp =
+        '${t.hour.toString().padLeft(2, '0')}:'
         '${t.minute.toString().padLeft(2, '0')}:'
         '${t.second.toString().padLeft(2, '0')}.'
         '${t.millisecond.toString().padLeft(3, '0')}';

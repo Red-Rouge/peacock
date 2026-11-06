@@ -28,10 +28,10 @@ class CharRef {
   final int instanceId;
 
   Map<String, Object?> toJson() => {
-        's': serviceUuid,
-        'c': characteristicUuid,
-        'i': instanceId,
-      };
+    's': serviceUuid,
+    'c': characteristicUuid,
+    'i': instanceId,
+  };
 }
 
 /// 已绑定的写/通知通道，重连后可据此自动重绑。
@@ -58,13 +58,13 @@ class ChannelBinding {
   final CharRef? notify;
 
   Map<String, Object?> toJson() => {
-        'w': write?.toJson(),
-        'wn': writeWithout?.toJson(),
-        'n': notify?.toJson(),
-      };
+    'w': write?.toJson(),
+    'wn': writeWithout?.toJson(),
+    'n': notify?.toJson(),
+  };
 }
 
-/// 一台已知设备（连过一次就会记住）。
+/// 一台已知设备
 class KnownDevice {
   const KnownDevice({
     required this.remoteId,
@@ -97,7 +97,7 @@ class KnownDevice {
   final ChannelBinding? binding;
   final DateTime? lastConnectedAt;
 
-  /// 下次启动是否自动重连（手动断开后置 false）
+  /// 下次启动是否自动重连
   final bool autoConnect;
 
   KnownDevice copyWith({
@@ -118,17 +118,17 @@ class KnownDevice {
   }
 
   Map<String, Object?> toJson() => {
-        'id': remoteId,
-        'n': name,
-        'm': mtu,
-        'b': binding?.toJson(),
-        't': lastConnectedAt?.millisecondsSinceEpoch,
-        'a': autoConnect,
-      };
+    'id': remoteId,
+    'n': name,
+    'm': mtu,
+    'b': binding?.toJson(),
+    't': lastConnectedAt?.millisecondsSinceEpoch,
+    'a': autoConnect,
+  };
 }
 
 /// 已知设备仓储：落盘到 SharedPreferences，
-/// 冷启动/重启后用它自动重连（清应用数据才会丢）。
+/// 冷启动/重启后用它自动重连
 class BleStore {
   BleStore._();
 

@@ -57,13 +57,13 @@ class Member {
   final SubTeam subTeam;
 
   Map<String, dynamic> toJson() => {
-        'index': index,
-        'name': name,
-        'colorValue': color.toARGB32(),
-        'avatarUrl': avatarUrl,
-        'styleUrl': styleUrl,
-        'subTeam': subTeam.name,
-      };
+    'index': index,
+    'name': name,
+    'colorValue': color.toARGB32(),
+    'avatarUrl': avatarUrl,
+    'styleUrl': styleUrl,
+    'subTeam': subTeam.name,
+  };
 
   Member copyWith({
     int? index,
@@ -124,7 +124,7 @@ class Member {
   String toString() => 'Member($index, $name, ${subTeam.name})';
 }
 
-/// 人物存储相关的错误（带错误码，便于上层区分处理）
+/// 人物存储相关的错误
 enum PersonError {
   emptyName,
   nameTooLong,

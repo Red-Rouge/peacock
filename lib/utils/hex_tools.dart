@@ -10,7 +10,7 @@ extension ListIntHexExtension on List<int> {
 }
 
 extension IntHexExtension on int {
-  /// 单个字节转十六进制，如 85 -> "0x55"
+  /// 单个字节转十六进制
   String toHex() {
     return '0x${toRadixString(16).padLeft(2, '0').toUpperCase()}';
   }

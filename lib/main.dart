@@ -13,13 +13,13 @@ import 'package:peacock/utils/floating_tip.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // 多设备并发：设备之间可并行、单设备内部仍串行（默认 global 会把所有设备串成一条队）
+  // 多设备并发：设备之间可并行、单设备内部仍串行
   FlutterBluePlus.setOperationQueueMode(OperationQueueMode.perDevice);
 
   Get.put(ThemeController());
   Get.put(CountController());
   Get.put(BlueAdapterController());
-  Get.put(BlueController());\
+  Get.put(BlueController());
   Get.put(PersonController());
 
   runApp(const MyApp());

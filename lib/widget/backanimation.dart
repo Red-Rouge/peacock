@@ -33,16 +33,16 @@ class AnimatedBackgroundState extends State<AnimatedBackground>
   late final AnimationController _animationController;
   late final Animation<double> _rotationAnimation;
 
-  /// 实际可用区域尺寸（由 LayoutBuilder 提供，即组件自身的可见范围）
+  /// 实际可用区域尺寸
   Size _areaSize = Size.zero;
 
-  /// 浮动图片的实测尺寸（用于计算活动边界）
+  /// 浮动图片的实测尺寸
   Size _floatingSize = const Size(140, 140);
 
   /// 浮动图片当前位置
   Offset _floatingPosition = Offset.zero;
 
-  /// 浮动图片移动速度向量（像素/帧）
+  /// 浮动图片移动速度向量
   Offset _velocity = Offset.zero;
 
   /// 活动边界到边缘的留白

@@ -1,4 +1,3 @@
-/// 蓝牙底层错误分类，上层据此决定重试 / 重连 / 提示。
 enum BleErrorCode {
   notConnected,
   channelNotReady,
@@ -20,7 +19,6 @@ class BleException implements Exception {
   final String message;
   final Object? cause;
 
-  /// 可直接展示给用户的文案
   String get friendly {
     switch (code) {
       case BleErrorCode.notConnected:
