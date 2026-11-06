@@ -2,38 +2,40 @@ import 'dart:async';
 
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:get/get.dart';
+import 'package:peacock/controller/ble/ble_store.dart';
 import 'package:peacock/controller/ble/bluetooth_device.dart';
 import 'package:peacock/utils/ble_log.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 /// 蓝牙扫描控制器。
 ///
-/// 优化点：
-/// - 扫描前自动申请运行时权限（Android 12+ 的 BLUETOOTH_SCAN/CONNECT）；
-/// - 权限只弹窗申请一次，之后仅检查状态；
-/// - 扫描流挂 onError，错误主动上抛到界面与日志；
-/// - RSSI 写入缓存、列表刷新合并到 400ms 一次，避免高频广播刷爆 UI；
-/// - 按 remoteId 去重复用控制器，过滤空名称设备（保留日志）；
-/// - 断开的设备自动移除并释放控制器。
+/// 职责：
+/// - 扫描与权限（Android 12+ 的 BLUETOOTH_SCAN/CONNECT）；
+/// - 设备去重、RSSI 合并刷新、断开清理；
+/// - 冷启动恢复已知设备并自动连接。
 class BlueController extends GetxController {
   final RxBool isScanning = false.obs;
   final RxList<DeviceController> devices = <DeviceController>[].obs;
   final RxString message = ''.obs;
+
+  /// 权限被永久拒绝（UI 可据此给"去设置"按钮）
+  final RxBool permissionBlocked = false.obs;
 
   /// 当前选中的设备（详情面板；全局状态，不随页面生命周期丢弃）
   final Rx<DeviceController?> selectedDevice = Rx<DeviceController?>(null);
 
   StreamSubscription<List<ScanResult>>? _scanSub;
   StreamSubscription<bool>? _scanningSub;
+  StreamSubscription<BluetoothAdapterState>? _adapterSub;
 
   /// 去重缓存：remoteId -> 控制器
   final Map<String, DeviceController> _cache = {};
 
-  /// 是否已弹过权限申请
-  bool _permissionsRequested = false;
-
   /// 列表刷新合并定时器
   Timer? _refreshTimer;
+
+  /// 已知设备是否已尝试恢复（每次进程只做一次）
+  bool _restoreStarted = false;
 
   static void _log(String msg) => BleLog.log('蓝牙扫描', msg);
 
@@ -44,7 +46,7 @@ class BlueController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    _log('开始监听扫描结果流 / 扫描状态流');
+    _log('开始监听扫描结果流 / 扫描状态流 / 适配器状态');
     _scanSub = FlutterBluePlus.scanResults.listen(
       _onScanResults,
       onError: (Object e) => _onScanError(e),
@@ -56,40 +58,100 @@ class BlueController extends GetxController {
       },
       onError: (Object e) => _onScanError(e),
     );
+    // 蓝牙一打开就恢复已知设备（冷启动/重启后自动重连）
+    _adapterSub = FlutterBluePlus.adapterState.listen((state) {
+      if (state == BluetoothAdapterState.on) {
+        unawaited(restoreKnownDevices());
+      }
+    });
+  }
+
+  /// 申请/检查扫描所需权限，返回是否放行
+  Future<bool> ensurePermissions() async {
+    final statuses = await [
+      Permission.bluetoothScan,
+      Permission.bluetoothConnect,
+      Permission.locationWhenInUse,
+    ].request();
+    for (final e in statuses.entries) {
+      _log('权限 ${e.key}: ${e.value}');
+    }
+
+    final denied = statuses.entries.where((e) => !e.value.isGranted).toList();
+    if (denied.isEmpty) {
+      permissionBlocked.value = false;
+      return true;
+    }
+    final permanent = denied.any((e) => e.value.isPermanentlyDenied);
+    permissionBlocked.value = permanent;
+    final names = denied.map((e) => e.key.toString().split('.').last).join('、');
+    message.value = permanent
+        ? '蓝牙权限被永久拒绝（$names），请在系统设置里手动开启'
+        : '蓝牙权限未授予（$names），无法扫描';
+    _log('❌ ${message.value}');
+    return false;
+  }
+
+  /// 跳系统设置页（权限被永久拒绝时给用户用）
+  Future<void> openPermissionSettings() async {
+    final opened = await openAppSettings();
+    if (!opened) {
+      message.value = '无法打开系统设置，请手动前往「应用-权限」开启';
+      _log('❌ 打开系统设置失败');
+    }
+  }
+
+  /// 恢复已知设备并尝试自动连接（蓝牙就绪后调用；默认每次进程只做一次）
+  Future<void> restoreKnownDevices({bool force = false}) async {
+    if (_restoreStarted && !force) return;
+    _restoreStarted = true;
+
+    await BleStore.instance.load();
+    final saved = BleStore.instance.devices;
+    if (saved.isEmpty) {
+      _log('没有已知设备，跳过自动重连');
+      return;
+    }
+    _log('发现 ${saved.length} 台已知设备，开始自动重连');
+
+    for (final known in saved) {
+      if (!force && !known.autoConnect) {
+        _log('跳过（用户手动断开过）: ${known.name}');
+        continue;
+      }
+      final id = known.remoteId;
+      DeviceController? controller = _cache[id];
+      if (controller == null) {
+        final created = Get.put<DeviceController>(
+          DeviceController(device: BluetoothDevice.fromId(id), known: known),
+          tag: id,
+        );
+        _cache[id] = created;
+        controller = created;
+      }
+      final target = controller;
+      if (!devices.contains(target)) devices.add(target);
+      if (target.isConnected || target.isConnecting.value) continue;
+
+      unawaited(() async {
+        try {
+          await target.connect();
+        } catch (e) {
+          _log('自动重连失败 $id: $e');
+        }
+      }());
+      // 串行尝试，避免同时发起多个连接抢占控制器资源
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    }
   }
 
   Future<void> startScan() async {
     message.value = '';
     _log('请求开始扫描，适配器状态: ${FlutterBluePlus.adapterStateNow}');
 
-    // 1. 运行时权限：首次弹窗，之后只检查状态
-    if (!_permissionsRequested) {
-      final statuses = await [
-        Permission.bluetoothScan,
-        Permission.bluetoothConnect,
-        Permission.locationWhenInUse,
-      ].request();
-      _permissionsRequested = true;
-      for (final e in statuses.entries) {
-        _log('权限 ${e.key}: ${e.value}');
-      }
-    } else {
-      final scanStatus = await Permission.bluetoothScan.status;
-      _log('权限 bluetoothScan: $scanStatus');
-      // 永久拒绝：引导去系统设置
-      if (scanStatus == PermissionStatus.permanentlyDenied) {
-        final msg = '蓝牙扫描权限被永久拒绝，请在系统设置中授予「附近设备」权限';
-        _log('❌ $msg');
-        message.value = msg;
-        return;
-      }
-      if (!scanStatus.isGranted) {
-        // 未授权（可能是首次拒绝）→ 再次弹一次
-        await Permission.bluetoothScan.request();
-      }
-    }
+    if (!await ensurePermissions()) return;
 
-    // 2. 开始扫描
+    // 开始扫描
     try {
       _log('调用 FlutterBluePlus.startScan(timeout: 8s) ...');
       await FlutterBluePlus.startScan(
@@ -199,6 +261,7 @@ class BlueController extends GetxController {
   void onClose() {
     _scanSub?.cancel();
     _scanningSub?.cancel();
+    _adapterSub?.cancel();
     _refreshTimer?.cancel();
     for (final d in _cache.values) {
       Get.delete<DeviceController>(tag: d.device.remoteId.str);
