@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:peacock/controller/ble/bluetooth_scan.dart';
 import 'package:peacock/controller/ble/bluetooth_state.dart';
 import 'package:peacock/controller/count/count.dart';
+import 'package:peacock/controller/person/person_controller.dart';
 import 'package:peacock/controller/theme/theme_controller.dart';
 import 'package:peacock/page/ble/bluetooth_off.dart';
 import 'package:peacock/page/home_page.dart';
@@ -18,7 +19,8 @@ void main() {
   Get.put(ThemeController());
   Get.put(CountController());
   Get.put(BlueAdapterController());
-  Get.put(BlueController());
+  Get.put(BlueController());\
+  Get.put(PersonController());
 
   runApp(const MyApp());
 }

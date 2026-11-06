@@ -61,6 +61,27 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # 人物/团队资源（目录不递归，子目录要单独列）
+  assets:
+    - assets/
+    - assets/icons/
+    - assets/person/
+    - "assets/person/μ-s/"
+    - assets/person/Aqours/
+    - assets/person/Nijigasaki-High-School-zh-hant/
+    - assets/person/Liella/
+    - assets/person/Hasunosora-Girls-High-School-Idol-Club/
+    - "assets/person/blue bird/"
+    - "assets/person/Gakuen IDOLM@STER/"
+    - assets/style/
+    - "assets/style/μ-s/"
+    - assets/style/Aqours/
+    - assets/style/Nijigasaki-High-School-zh-hant/
+    - assets/style/Liella/
+    - assets/style/Hasunosora-Girls-High-School-Idol-Club/
+    - "assets/style/blue bird/"
+    - "assets/style/Gakuen IDOLM@STER/"
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg
