@@ -34,6 +34,11 @@ class HomeView extends StatelessWidget {
           device.device.remoteId.str: _panelFor(device, context),
       };
 
+      final runtime = ProtocolRuntime.to;
+      final headerDevice =
+          runtime.currentDevice ??
+          (connected.isEmpty ? null : connected.first);
+
       return LayoutBuilder(
         builder: (context, constraints) {
           final hasPanel = connected.isNotEmpty;
@@ -52,7 +57,9 @@ class HomeView extends StatelessWidget {
               4 + rows * cell + (rows - 1) * gridSpacing + 12;
 
           const double gap = 10;
-          final double panelMin = connected.length > 1 ? 170 : 150;
+          const double headerHeight = 46;
+          final double panelMin =
+              (connected.length > 1 ? 170 : 150) + headerHeight;
 
           final double maxGrid = hasPanel
               ? (constraints.maxHeight - gap - panelMin)
@@ -107,21 +114,36 @@ class HomeView extends StatelessWidget {
                 const SizedBox(height: gap),
                 SizedBox(
                   height: panelHeight,
-                  child: PanelSwitcher(
-                    panels: <PanelItem>[
-                      for (final device in connected)
-                        PanelItem(
-                          icon: Icons.bluetooth,
-                          label: _deviceLabel(device, connected),
-                          child:
-                              panelWidgets[device.device.remoteId.str] ??
-                              _DevicePanel(device: device),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(
+                        height: headerHeight,
+                        child: headerDevice == null
+                            ? const SizedBox.shrink()
+                            : _DeviceHeader(device: headerDevice),
+                      ),
+                      Expanded(
+                        child: PanelSwitcher(
+                          panels: <PanelItem>[
+                            for (final device in connected)
+                              PanelItem(
+                                icon: Icons.bluetooth,
+                                label: _deviceLabel(device, connected),
+                                child:
+                                    panelWidgets[device.device.remoteId.str] ??
+                                    _DevicePanel(device: device),
+                              ),
+                          ],
+                          onChanged: (index) {
+                            if (index < 0 || index >= connected.length) return;
+                            ProtocolRuntime.to.setCurrentDevice(
+                              connected[index],
+                            );
+                          },
                         ),
+                      ),
                     ],
-                    onChanged: (index) {
-                      if (index < 0 || index >= connected.length) return;
-                      ProtocolRuntime.to.setCurrentDevice(connected[index]);
-                    },
                   ),
                 ),
               ],
@@ -132,7 +154,6 @@ class HomeView extends StatelessWidget {
     });
   }
 
-  /// 底部标签：同型号两台设备同名时补上 id 后 4 位，避免分不清
   static String _deviceLabel(
     DeviceController device,
     List<DeviceController> all,
@@ -228,6 +249,80 @@ class _EmptyQueue extends StatelessWidget {
   }
 }
 
+class _DeviceHeader extends StatelessWidget {
+  const _DeviceHeader({required this.device});
+
+  final DeviceController device;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Obx(() {
+      final state = ProtocolRuntime.to.stateOf(device);
+      final connected = device.isConnected;
+      final reconnecting = device.reconnecting.value;
+
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(14, 2, 8, 2),
+        child: Row(
+          children: [
+            Icon(
+              connected ? Icons.bluetooth_connected : Icons.bluetooth_disabled,
+              size: 16,
+              color: connected ? theme.colorScheme.primary : theme.hintColor,
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                device.deviceName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleSmall,
+              ),
+            ),
+            if (reconnecting)
+              Text(
+                '重连中…',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: Colors.orange,
+                ),
+              ),
+            InkWell(
+              borderRadius: BorderRadius.circular(6),
+              onTap: () => _pickProtocolFor(context, device),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 6,
+                  vertical: 8,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      _deviceTypeText(state),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: state.isBound
+                            ? theme.colorScheme.primary
+                            : (state.isError ? Colors.red : theme.hintColor),
+                      ),
+                    ),
+                    Icon(
+                      Icons.arrow_drop_down,
+                      size: 18,
+                      color: theme.hintColor,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+}
+
 class _DevicePanel extends StatelessWidget {
   const _DevicePanel({required this.device});
 
@@ -238,217 +333,137 @@ class _DevicePanel extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Obx(() {
-      final connected = device.isConnected;
-      final reconnecting = device.reconnecting.value;
-      final rssi = device.rssi.value;
-      final mtu = device.mtu.value;
-      // 自动识别 / 手动指定的结果（RxMap，变化会重建这一块）
       final state = ProtocolRuntime.to.stateOf(device);
-      // 是不是当前正在控制的那台
-      final isCurrent =
-          ProtocolRuntime.to.currentDeviceId.value ==
-          device.device.remoteId.str;
 
-      // 面板高度有限（多设备时只有 142px），内容超出时可滚动，避免溢出
       return SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+        padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              children: [
-                Icon(
-                  connected
-                      ? Icons.bluetooth_connected
-                      : Icons.bluetooth_disabled,
-                  size: 18,
-                  color: connected
-                      ? theme.colorScheme.primary
-                      : theme.hintColor,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    device.deviceName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium,
-                  ),
-                ),
-                if (isCurrent)
-                  Container(
-                    margin: const EdgeInsets.only(right: 6),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primary.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      '控制中',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.primary,
-                      ),
-                    ),
-                  ),
-                if (reconnecting)
-                  Text(
-                    '重连中…',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: Colors.orange,
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
             Wrap(
               spacing: 24,
               runSpacing: 10,
               children: [
-                _info(theme, '状态', connected ? '已连接' : '未连接'),
-                _info(theme, '信号', '$rssi dBm'),
-                _info(theme, 'MTU', '${mtu}B'),
+                _info(
+                  theme,
+                  '状态',
+                  device.isConnected ? '已连接' : '未连接',
+                ),
+                _info(theme, '信号', '${device.rssi.value} dBm'),
+                _info(theme, 'MTU', '${device.mtu.value}B'),
                 _info(theme, '已发', _formatBytes(device.sentBytes.value)),
                 _info(theme, '已收', _formatBytes(device.receivedBytes.value)),
               ],
             ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Text(
-                  '类型',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.hintColor,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    _typeText(state),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: state.isBound
-                          ? null
-                          : (state.isError ? Colors.red : theme.hintColor),
-                    ),
-                  ),
-                ),
-                TextButton(
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                  ),
-                  onPressed: () => _pickProtocol(context),
-                  child: const Text('选择'),
-                ),
-              ],
-            ),
-            if (state.isError && state.message != null)
+            if (state.isError && state.message != null) ...[
+              const SizedBox(height: 8),
               Text(
                 state.message!,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelSmall?.copyWith(color: Colors.red),
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: Colors.red,
+                ),
               ),
+            ],
           ],
         ),
       );
     });
   }
+}
 
-  static String _typeText(ProtocolState state) {
-    switch (state.status) {
-      case ProtocolStatus.idle:
-        return '未识别';
-      case ProtocolStatus.identifying:
-        return '识别中…';
-      case ProtocolStatus.bound:
-        return '${state.name}（${state.manual ? '手动' : '自动'}）';
-      case ProtocolStatus.unknown:
-        return '未知设备（没有匹配的协议）';
-      case ProtocolStatus.mismatch:
-        return '指定类型不匹配';
-      case ProtocolStatus.failed:
-        return '识别失败';
-    }
+String _deviceTypeText(ProtocolState state) {
+  switch (state.status) {
+    case ProtocolStatus.idle:
+      return '未识别';
+    case ProtocolStatus.identifying:
+      return '识别中…';
+    case ProtocolStatus.bound:
+      return '${state.name}（${state.manual ? '手动' : '自动'}）';
+    case ProtocolStatus.unknown:
+      return '未知设备';
+    case ProtocolStatus.mismatch:
+      return '类型不匹配';
+    case ProtocolStatus.failed:
+      return '识别失败';
   }
+}
 
-  /// 手动指定这台设备的协议类型（先校验，再保存）
-  Future<void> _pickProtocol(BuildContext context) async {
-    final remoteId = device.device.remoteId.str;
-    await ProtocolBindingStore.instance.ensureLoaded();
-    if (!context.mounted) return;
-    final manualId = ProtocolBindingStore.instance.protocolIdOf(remoteId);
-    final runtime = ProtocolRuntime.to;
+Future<void> _pickProtocolFor(
+  BuildContext context,
+  DeviceController device,
+) async {
+  final remoteId = device.device.remoteId.str;
+  await ProtocolBindingStore.instance.ensureLoaded();
+  if (!context.mounted) return;
 
-    final choice = await showDialog<String>(
-      context: context,
-      builder: (ctx) => SimpleDialog(
-        title: const Text('设备类型'),
-        children: [
+  final manualId = ProtocolBindingStore.instance.protocolIdOf(remoteId);
+  final runtime = ProtocolRuntime.to;
+
+  final choice = await showDialog<String>(
+    context: context,
+    builder: (ctx) => SimpleDialog(
+      title: const Text('设备类型'),
+      children: [
+        SimpleDialogOption(
+          onPressed: () => Navigator.pop(ctx, ''),
+          child: _option(manualId == null, '自动识别（按服务 UUID）'),
+        ),
+        for (final entry in ProtocolRegistry.entries)
           SimpleDialogOption(
-            onPressed: () => Navigator.pop(ctx, ''),
-            child: _option(manualId == null, '自动识别（按服务 UUID）'),
+            onPressed: () => Navigator.pop(ctx, entry.id),
+            child: _option(manualId == entry.id, entry.name),
           ),
-          for (final entry in ProtocolRegistry.entries)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(ctx, entry.id),
-              child: _option(manualId == entry.id, entry.name),
-            ),
-        ],
+      ],
+    ),
+  );
+  if (choice == null) return;
+
+  final error = await runtime.assignProtocol(device, choice);
+  if (error != null) {
+    floatingTip(error, level: FloatingTipLevel.error);
+    return;
+  }
+
+  if (choice.isEmpty) {
+    floatingTip('已恢复自动识别', level: FloatingTipLevel.info);
+  } else {
+    final name = ProtocolRegistry.entryById(choice)?.name ?? choice;
+    floatingTip('已指定为「$name」', level: FloatingTipLevel.success);
+  }
+}
+
+Widget _option(bool selected, String label) {
+  return Row(
+    children: [
+      Icon(
+        selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+        size: 18,
       ),
-    );
-    if (choice == null) return;
+      const SizedBox(width: 10),
+      Text(label),
+    ],
+  );
+}
 
-    // 失败会返回原因，直接提示，不写绑定
-    final error = await runtime.assignProtocol(device, choice);
-    if (error != null) {
-      floatingTip(error, level: FloatingTipLevel.error);
-      return;
-    }
+Widget _info(ThemeData theme, String label, String value) {
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(
+        label,
+        style: theme.textTheme.labelSmall?.copyWith(color: theme.hintColor),
+      ),
+      Text(value, style: theme.textTheme.bodyMedium),
+    ],
+  );
+}
 
-    if (choice.isEmpty) {
-      floatingTip('已恢复自动识别', level: FloatingTipLevel.info);
-    } else {
-      final name = ProtocolRegistry.entryById(choice)?.name ?? choice;
-      floatingTip('已指定为「$name」', level: FloatingTipLevel.success);
-    }
-  }
-
-  static Widget _option(bool selected, String label) {
-    return Row(
-      children: [
-        Icon(
-          selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-          size: 18,
-        ),
-        const SizedBox(width: 10),
-        Text(label),
-      ],
-    );
-  }
-
-  Widget _info(ThemeData theme, String label, String value) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          label,
-          style: theme.textTheme.labelSmall?.copyWith(color: theme.hintColor),
-        ),
-        Text(value, style: theme.textTheme.bodyMedium),
-      ],
-    );
-  }
-
-  static String _formatBytes(int bytes) {
-    if (bytes < 1024) return '$bytes B';
-    final kb = bytes / 1024;
-    return '${kb.toStringAsFixed(kb >= 100 ? 0 : 1)} KB';
-  }
+String _formatBytes(int bytes) {
+  if (bytes < 1024) return '$bytes B';
+  final kb = bytes / 1024;
+  return '${kb.toStringAsFixed(kb >= 100 ? 0 : 1)} KB';
 }
