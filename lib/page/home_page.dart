@@ -22,7 +22,15 @@ class HomePage extends StatelessWidget {
       appBar: AppBar(
         actions: [
           IconButton(
+            icon: const Icon(Icons.groups),
+            tooltip: '队伍',
+            onPressed: () {
+              showMyDialog(context, const MemberTeamView());
+            },
+          ),
+          IconButton(
             icon: const Icon(Icons.bluetooth),
+            tooltip: '蓝牙设备',
             onPressed: () {
               showMyDialog(context, const BluetoothView());
             },

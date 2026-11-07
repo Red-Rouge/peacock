@@ -4,13 +4,25 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// 存储层写入失败（由业务层翻译成自己的错误码）。
+class StoreException implements Exception {
+  StoreException(this.message, {this.cause});
+
+  final String message;
+  final Object? cause;
+
+  @override
+  String toString() => 'StoreException: $message';
+}
+
 /// 极简 JSON 文档存储：一个 key 存一份「带版本号的文档」。
 ///
 /// 相比「一个列表一个 key + 一个名字索引 key」的写法，这里：
 /// - 只有一份文档，读改写一次落盘，不会出现「有名字没数据」的脏引用；
 /// - 写入串行化，并发调用不会互相覆盖；
 /// - 带版本号，字段变了可以按版本迁移或安全丢弃；
-/// - 解析容错，脏数据降级为空文档，不影响启动。
+/// - 解析容错，脏数据降级为空文档，不影响启动；
+/// - **写入失败会抛 [StoreException]**，上层不会误报"已保存"。
 class JsonStore {
   JsonStore({required this.key, this.version = 1});
 
@@ -30,15 +42,17 @@ class JsonStore {
   }
 
   /// 读-改-写：回调里改 [current] 即可，返回修改后的文档。
-  /// 回调抛异常时不会落盘。
+  ///
+  /// 回调抛异常时不会落盘；**落盘失败会抛 [StoreException]**，
+  /// 并且内存里的文档保持旧值（不会出现「内存成功、磁盘失败」的错觉）。
   Future<Map<String, dynamic>> update(
     Map<String, dynamic> Function(Map<String, dynamic> current) mutate,
   ) {
     return _serialize(() async {
       final current = await load();
       final next = mutate(Map<String, dynamic>.from(current));
+      await _writeToDisk(next);
       _data = next;
-      await _writeToDisk();
       return next;
     });
   }
@@ -75,16 +89,19 @@ class JsonStore {
     }
   }
 
-  Future<void> _writeToDisk() async {
+  Future<void> _writeToDisk(Map<String, dynamic>? payload) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final ok = await prefs.setString(
         key,
-        jsonEncode({'v': version, 'data': _data}),
+        jsonEncode({'v': version, 'data': payload}),
       );
-      if (!ok) debugPrint('[JsonStore] 写入 $key 返回失败');
+      if (!ok) throw StoreException('写入 $key 被系统拒绝');
+    } on StoreException {
+      rethrow;
     } catch (e) {
       debugPrint('[JsonStore] 写入 $key 异常: $e');
+      throw StoreException('写入 $key 失败：$e', cause: e);
     }
   }
 

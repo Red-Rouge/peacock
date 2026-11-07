@@ -134,13 +134,17 @@ enum PersonError {
   memberExists,
   memberNotFound,
   emptyMembers,
+
+  /// 落盘失败（磁盘满 / 系统拒绝），数据没有真正保存
+  storageFailed,
 }
 
 class PersonException implements Exception {
-  PersonException(this.code, this.message);
+  PersonException(this.code, this.message, {this.cause});
 
   final PersonError code;
   final String message;
+  final Object? cause;
 
   /// 可直接展示给用户的文案
   String get friendly {
@@ -161,6 +165,8 @@ class PersonException implements Exception {
         return '队伍里没有这个人';
       case PersonError.emptyMembers:
         return '队伍里还没有人，先加成员再保存';
+      case PersonError.storageFailed:
+        return '保存失败：写入存储出错，请检查手机剩余空间后重试';
     }
   }
 

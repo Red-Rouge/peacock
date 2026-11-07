@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:peacock/data/json_store.dart';
 import 'package:peacock/data/person.dart';
@@ -16,8 +17,8 @@ class PersonController extends GetxController {
   PersonController({
     String storeKey = defaultStoreKey,
     Duration draftDebounce = const Duration(milliseconds: 300),
-  })  : _store = JsonStore(key: storeKey),
-        _draftDebounce = draftDebounce;
+  }) : _store = JsonStore(key: storeKey),
+       _draftDebounce = draftDebounce;
 
   static const String defaultStoreKey = 'lovelive_person_v1';
   static const int maxMemberCount = 16;
@@ -68,17 +69,21 @@ class PersonController extends GetxController {
     ready.value = true;
   }
 
-  /// 立即把当前队伍写到草稿（不等防抖）
   Future<void> flushDraft() async {
     _draftTimer?.cancel();
     _draftTimer = null;
     if (!dirty.value) return;
     dirty.value = false;
-    await _store.update((doc) {
-      doc['current'] = members.map((e) => e.toJson()).toList();
-      doc['curIndex'] = curIndex.value;
-      return doc;
-    });
+    try {
+      await _store.update((doc) {
+        doc['current'] = members.map((e) => e.toJson()).toList();
+        doc['curIndex'] = curIndex.value;
+        return doc;
+      });
+    } on StoreException catch (e) {
+      dirty.value = true;
+      _log('草稿写入失败，等下次重试: ${e.message}');
+    }
   }
 
   void _markDirty() {
@@ -118,16 +123,10 @@ class PersonController extends GetxController {
   void addMember(Member member) {
     // 重复的判断放前面：满员且重复时，"已在队伍里"更有意义
     if (members.contains(member)) {
-      throw PersonException(
-        PersonError.memberExists,
-        '成员已存在：${member.name}',
-      );
+      throw PersonException(PersonError.memberExists, '成员已存在：${member.name}');
     }
     if (isFull) {
-      throw PersonException(
-        PersonError.listFull,
-        '成员已满，最多 $maxMemberCount 人',
-      );
+      throw PersonException(PersonError.listFull, '成员已满，最多 $maxMemberCount 人');
     }
     members.add(member);
     _markDirty();
@@ -148,10 +147,7 @@ class PersonController extends GetxController {
 
   void removeAt(int index) {
     if (index < 0 || index >= members.length) {
-      throw PersonException(
-        PersonError.memberNotFound,
-        '索引越界：$index',
-      );
+      throw PersonException(PersonError.memberNotFound, '索引越界：$index');
     }
     members.removeAt(index);
     curIndex.value = _clampIndex(curIndex.value);
@@ -172,10 +168,7 @@ class PersonController extends GetxController {
   /// 调整顺序（拖拽排序用）
   void moveMember(int from, int to) {
     if (from < 0 || from >= members.length) {
-      throw PersonException(
-        PersonError.memberNotFound,
-        '索引越界：$from',
-      );
+      throw PersonException(PersonError.memberNotFound, '索引越界：$from');
     }
     final target = to.clamp(0, members.length - 1);
     final member = members.removeAt(from);
@@ -216,28 +209,24 @@ class PersonController extends GetxController {
   Future<void> saveList(String name, {bool overwrite = false}) async {
     final trimmed = _validateName(name);
     if (members.isEmpty) {
-      throw PersonException(
-        PersonError.emptyMembers,
-        '队伍里还没有人，不能保存',
-      );
+      throw PersonException(PersonError.emptyMembers, '队伍里还没有人，不能保存');
     }
     final snapshot = members.map((e) => e.toJson()).toList();
-    await _store.update((doc) {
-      final lists = _listsOf(doc);
-      if (lists.containsKey(trimmed) && !overwrite) {
-        throw PersonException(
-          PersonError.duplicateName,
-          '已存在同名队伍：$trimmed',
-        );
-      }
-      lists[trimmed] = {
-        'members': snapshot,
-        'updatedAt': DateTime.now().millisecondsSinceEpoch,
-      };
-      doc['lists'] = lists;
-      return doc;
+    await _withStorageError(() async {
+      await _store.update((doc) {
+        final lists = _listsOf(doc);
+        if (lists.containsKey(trimmed) && !overwrite) {
+          throw PersonException(PersonError.duplicateName, '已存在同名队伍：$trimmed');
+        }
+        lists[trimmed] = {
+          'members': snapshot,
+          'updatedAt': DateTime.now().millisecondsSinceEpoch,
+        };
+        doc['lists'] = lists;
+        return doc;
+      });
+      await _refreshNames();
     });
-    await _refreshNames();
   }
 
   /// 读取一个已保存的队伍到当前编辑区
@@ -246,10 +235,7 @@ class PersonController extends GetxController {
     final doc = await _store.load();
     final entry = _listsOf(doc)[trimmed];
     if (entry == null) {
-      throw PersonException(
-        PersonError.notFound,
-        '队伍不存在：$trimmed',
-      );
+      throw PersonException(PersonError.notFound, '队伍不存在：$trimmed');
     }
     final loaded = _decodeMembers(_membersOf(entry));
     members
@@ -262,19 +248,18 @@ class PersonController extends GetxController {
 
   Future<void> deleteList(String name) async {
     final trimmed = _validateName(name);
-    await _store.update((doc) {
-      final lists = _listsOf(doc);
-      if (!lists.containsKey(trimmed)) {
-        throw PersonException(
-          PersonError.notFound,
-          '队伍不存在：$trimmed',
-        );
-      }
-      lists.remove(trimmed);
-      doc['lists'] = lists;
-      return doc;
+    await _withStorageError(() async {
+      await _store.update((doc) {
+        final lists = _listsOf(doc);
+        if (!lists.containsKey(trimmed)) {
+          throw PersonException(PersonError.notFound, '队伍不存在：$trimmed');
+        }
+        lists.remove(trimmed);
+        doc['lists'] = lists;
+        return doc;
+      });
+      await _refreshNames();
     });
-    await _refreshNames();
   }
 
   /// 改名（原版做不到，因为名字就是存储 key）
@@ -282,25 +267,21 @@ class PersonController extends GetxController {
     final from = _validateName(oldName);
     final to = _validateName(newName);
     if (from == to) return;
-    await _store.update((doc) {
-      final lists = _listsOf(doc);
-      if (!lists.containsKey(from)) {
-        throw PersonException(
-          PersonError.notFound,
-          '队伍不存在：$from',
-        );
-      }
-      if (lists.containsKey(to)) {
-        throw PersonException(
-          PersonError.duplicateName,
-          '已存在同名队伍：$to',
-        );
-      }
-      lists[to] = lists.remove(from);
-      doc['lists'] = lists;
-      return doc;
+    await _withStorageError(() async {
+      await _store.update((doc) {
+        final lists = _listsOf(doc);
+        if (!lists.containsKey(from)) {
+          throw PersonException(PersonError.notFound, '队伍不存在：$from');
+        }
+        if (lists.containsKey(to)) {
+          throw PersonException(PersonError.duplicateName, '已存在同名队伍：$to');
+        }
+        lists[to] = lists.remove(from);
+        doc['lists'] = lists;
+        return doc;
+      });
+      await _refreshNames();
     });
-    await _refreshNames();
   }
 
   /// 只读预览某个已保存队伍的成员（不改变当前编辑区）
@@ -309,10 +290,7 @@ class PersonController extends GetxController {
     final doc = await _store.load();
     final entry = _listsOf(doc)[trimmed];
     if (entry == null) {
-      throw PersonException(
-        PersonError.notFound,
-        '队伍不存在：$trimmed',
-      );
+      throw PersonException(PersonError.notFound, '队伍不存在：$trimmed');
     }
     return _decodeMembers(_membersOf(entry));
   }
@@ -321,6 +299,18 @@ class PersonController extends GetxController {
     final doc = await _store.load();
     savedNames.value = _listsOf(doc).keys.toList()..sort();
   }
+
+  /// 把存储层异常翻译成带错误码的 [PersonException]，UI 才能正确提示失败
+  Future<T> _withStorageError<T>(Future<T> Function() action) async {
+    try {
+      return await action();
+    } on StoreException catch (e) {
+      _log('写入失败: ${e.message}');
+      throw PersonException(PersonError.storageFailed, e.message, cause: e);
+    }
+  }
+
+  static void _log(String msg) => debugPrint('[人物存储] $msg');
 
   // ---------------- 工具 ----------------
 
