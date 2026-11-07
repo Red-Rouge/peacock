@@ -22,6 +22,13 @@ class HomePage extends StatelessWidget {
       appBar: AppBar(
         actions: [
           IconButton(
+            icon: const Icon(Icons.person_add_alt),
+            tooltip: '选择成员',
+            onPressed: () {
+              showMyDialog(context, const MemberDialogView());
+            },
+          ),
+          IconButton(
             icon: const Icon(Icons.groups),
             tooltip: '队伍',
             onPressed: () {

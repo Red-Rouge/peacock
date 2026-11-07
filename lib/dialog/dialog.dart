@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 export 'package:peacock/dialog/dialog_BlueTooth.dart';
+export 'package:peacock/dialog/dialog_Member.dart';
 export 'package:peacock/dialog/dialog_Team.dart';
 export 'package:peacock/dialog/dialog_TeamCustom.dart';
 
