@@ -109,6 +109,7 @@ class ProtocolRuntime extends GetxController {
   final Map<String, DeviceController> _attached = <String, DeviceController>{};
   final Map<String, Future<void>> _inflight = <String, Future<void>>{};
   final Map<String, Timer> _retryTimers = <String, Timer>{};
+  final Map<String, Timer> _rssiTimers = <String, Timer>{};
   final Map<String, int> _retryCounts = <String, int>{};
 
   @override
@@ -132,6 +133,10 @@ class ProtocolRuntime extends GetxController {
       timer.cancel();
     }
     _retryTimers.clear();
+    for (final timer in _rssiTimers.values) {
+      timer.cancel();
+    }
+    _rssiTimers.clear();
     for (final protocol in _protocols.values) {
       protocol.dispose();
     }
@@ -149,10 +154,37 @@ class ProtocolRuntime extends GetxController {
         _retryCounts.remove(id);
         await Future<void>.delayed(const Duration(milliseconds: 150));
         await identify(device);
+        _startRssiPolling(device);
       };
       _log('挂接设备: ${device.deviceName}');
     }
-    if (device.isConnected) unawaited(identify(device));
+    if (device.isConnected) {
+      unawaited(identify(device));
+      _startRssiPolling(device);
+    }
+  }
+
+  void _startRssiPolling(DeviceController device) {
+    final id = device.device.remoteId.str;
+    _rssiTimers[id]?.cancel();
+
+    Future<void> read() async {
+      if (!device.isConnected) return;
+      try {
+        device.rssi.value = await device.device.readRssi();
+      } catch (e) {
+        _log('读取信号失败: $e');
+      }
+    }
+
+    unawaited(read());
+    _rssiTimers[id] = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (!device.isConnected) {
+        _rssiTimers.remove(id)?.cancel();
+        return;
+      }
+      unawaited(read());
+    });
   }
 
   BleProtocol? protocolOf(DeviceController device) =>

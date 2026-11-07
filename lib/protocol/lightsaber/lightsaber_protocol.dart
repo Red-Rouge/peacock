@@ -182,7 +182,6 @@ class LightsaberProtocol extends BleProtocol implements ColorDevice {
   }
 
   // ------------- 渐变（源项目没有硬件渐变指令，靠定时器逐帧发变暗的单色帧） -------------
-
   static const List<double> _gradientSteps = <double>[
     0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, //
     0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2,

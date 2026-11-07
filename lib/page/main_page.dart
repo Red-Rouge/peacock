@@ -34,72 +34,72 @@ class HomePage extends StatelessWidget {
           final scheme = Theme.of(context).colorScheme;
 
           return AppBar(
-          leadingWidth: showSwitch ? 76 : 0,
-          leading: showSwitch
-              ? Tooltip(
-                  message: on ? '联控：点头像同步所有设备' : '单独控制：只发给当前设备',
-                  child: Center(
-                    child: Transform.scale(
-                      scale: 0.8,
-                      child: Switch(
-                        value: on,
-                        onChanged: (value) {
-                          runtime.setBroadcastColor(value);
-                          floatingTip(
-                            value ? '已开启联控：点头像同步所有设备' : '已改为：只控制当前设备',
-                            level: FloatingTipLevel.info,
-                          );
-                        },
-                        thumbColor: WidgetStateProperty.resolveWith((states) {
-                          return states.contains(WidgetState.selected)
-                              ? scheme.primary
-                              : scheme.onPrimary.withValues(alpha: 0.75);
-                        }),
-                        trackColor: WidgetStateProperty.resolveWith((states) {
-                          return states.contains(WidgetState.selected)
-                              ? scheme.onPrimary
-                              : scheme.onPrimary.withValues(alpha: 0.28);
-                        }),
-                        trackOutlineColor: WidgetStateProperty.resolveWith((
-                          states,
-                        ) {
-                          return states.contains(WidgetState.selected)
-                              ? scheme.onPrimary
-                              : scheme.onPrimary.withValues(alpha: 0.55);
-                        }),
+            leadingWidth: showSwitch ? 76 : 0,
+            leading: showSwitch
+                ? Tooltip(
+                    message: on ? '开启联控' : '关闭联控',
+                    child: Center(
+                      child: Transform.scale(
+                        scale: 0.8,
+                        child: Switch(
+                          value: on,
+                          onChanged: (value) {
+                            runtime.setBroadcastColor(value);
+                            floatingTip(
+                              value ? '开启联控' : '关闭联控',
+                              level: FloatingTipLevel.info,
+                            );
+                          },
+                          thumbColor: WidgetStateProperty.resolveWith((states) {
+                            return states.contains(WidgetState.selected)
+                                ? scheme.primary
+                                : scheme.onPrimary.withValues(alpha: 0.75);
+                          }),
+                          trackColor: WidgetStateProperty.resolveWith((states) {
+                            return states.contains(WidgetState.selected)
+                                ? scheme.onPrimary
+                                : scheme.onPrimary.withValues(alpha: 0.28);
+                          }),
+                          trackOutlineColor: WidgetStateProperty.resolveWith((
+                            states,
+                          ) {
+                            return states.contains(WidgetState.selected)
+                                ? scheme.onPrimary
+                                : scheme.onPrimary.withValues(alpha: 0.55);
+                          }),
+                        ),
                       ),
                     ),
-                  ),
-                )
-              : null,
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.delete),
-              tooltip: '清空队伍并关灯',
-              onPressed: () => _clearAll(context),
-            ),
-            IconButton(
-              icon: const Icon(Icons.person_add_alt),
-              tooltip: '选择成员',
-              onPressed: () {
-                showMyDialog(context, const MemberDialogView());
-              },
-            ),
-            IconButton(
-              icon: const Icon(Icons.groups),
-              tooltip: '队伍',
-              onPressed: () {
-                showMyDialog(context, const MemberTeamView());
-              },
-            ),
-            IconButton(
-              icon: const Icon(Icons.bluetooth),
-              tooltip: '蓝牙设备',
-              onPressed: () {
-                showMyDialog(context, const BluetoothView());
-              },
-            ),
-          ],
+                  )
+                : null,
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.delete),
+                tooltip: '清空队伍并关灯',
+                onPressed: () => _clearAll(context),
+              ),
+              IconButton(
+                icon: const Icon(Icons.person_add_alt),
+                tooltip: '选择成员',
+                onPressed: () {
+                  showMyDialog(context, const MemberDialogView());
+                },
+              ),
+              IconButton(
+                icon: const Icon(Icons.groups),
+                tooltip: '队伍',
+                onPressed: () {
+                  showMyDialog(context, const MemberTeamView());
+                },
+              ),
+              IconButton(
+                icon: const Icon(Icons.bluetooth),
+                tooltip: '蓝牙设备',
+                onPressed: () {
+                  showMyDialog(context, const BluetoothView());
+                },
+              ),
+            ],
           );
         }),
       ),
