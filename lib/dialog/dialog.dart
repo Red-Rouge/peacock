@@ -1,0 +1,11 @@
+import 'package:flutter/material.dart';
+export 'package:peacock/dialog/dialog_BlueTooth.dart';
+
+void showMyDialog(BuildContext context, Widget dialog) {
+  showDialog<void>(
+    context: context,
+    builder: (BuildContext context) {
+      return dialog;
+    },
+  );
+}

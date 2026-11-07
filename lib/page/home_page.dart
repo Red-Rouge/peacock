@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:peacock/controller/navigation/navigation.dart';
+import 'package:peacock/dialog/dialog.dart';
 import 'package:peacock/page/test/count_page.dart';
 import 'package:peacock/page/theme/theme_page.dart';
 
@@ -18,7 +19,16 @@ class HomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(),
+      appBar: AppBar(
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.bluetooth),
+            onPressed: () {
+              showMyDialog(context, const BluetoothView());
+            },
+          ),
+        ],
+      ),
       body: PageView(
         controller: pageController,
         onPageChanged: (index) => navController.changePage(index),
