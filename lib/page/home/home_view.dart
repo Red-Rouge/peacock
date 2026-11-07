@@ -158,7 +158,7 @@ class HomeView extends StatelessWidget {
     Member member,
   ) async {
     person.jumpTo(index);
-    final error = await ProtocolRuntime.to.applyColorToCurrent(member.color);
+    final error = await ProtocolRuntime.to.applyColorByMode(member.color);
     if (error != null) {
       floatingTip(error, level: FloatingTipLevel.warning);
     }

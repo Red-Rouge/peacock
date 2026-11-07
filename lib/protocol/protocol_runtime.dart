@@ -163,8 +163,23 @@ class ProtocolRuntime extends GetxController {
 
   // ---------------- 颜色指令 ----------------
 
+  final RxBool broadcastColor = false.obs;
+
+  void setBroadcastColor(bool value) {
+    if (broadcastColor.value == value) return;
+    broadcastColor.value = value;
+    _log(value ? '已切换为：所有设备同步' : '已切换为：只控制当前设备');
+  }
+
   /// 当前控制设备能否设颜色
   bool get currentCanSetColor => currentProtocol is ColorDevice;
+
+  /// 按当前模式发色：单设备 → [applyColorToCurrent]，同步 → [applyColorToAll]
+  Future<String?> applyColorByMode(Color color) {
+    return broadcastColor.value
+        ? applyColorToAll(color)
+        : applyColorToCurrent(color);
+  }
 
   /// 把颜色发给「当前控制设备」。
   ///
@@ -188,12 +203,41 @@ class ProtocolRuntime extends GetxController {
 
     try {
       await protocol.applyColor(color);
-      _log('已发送颜色 ${color.toARGB32().toRadixString(16)} → ${device.deviceName}');
+      _log(
+        '已发送颜色 ${color.toARGB32().toRadixString(16)} → ${device.deviceName}',
+      );
       return null;
     } catch (e) {
       _log('发送颜色失败: $e');
       return '发送失败：$e';
     }
+  }
+
+  /// 把颜色发给所有支持颜色的设备；返回给界面看的结果摘要
+  Future<String?> applyColorToAll(Color color) async {
+    var available = 0;
+    var succeeded = 0;
+    final failed = <String>[];
+
+    for (final device in _blue.connectedDevices) {
+      final protocol = protocolOf(device);
+      if (protocol is! ColorDevice) continue;
+      available++;
+      try {
+        await protocol.applyColor(color);
+        succeeded++;
+      } catch (e) {
+        failed.add('${device.deviceName}: $e');
+        _log('同步发色失败 ${device.deviceName}: $e');
+      }
+    }
+
+    _log('同步发色: $succeeded/$available 成功');
+    if (available == 0) return '没有可控颜色的设备';
+    if (failed.isNotEmpty) {
+      return '同步 $succeeded/$available 台：${failed.first}';
+    }
+    return null;
   }
 
   /// 所有设备置黑

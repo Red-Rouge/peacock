@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:peacock/controller/ble/bluetooth_scan.dart';
 import 'package:peacock/controller/navigation/navigation.dart';
 import 'package:peacock/controller/person/person_controller.dart';
 import 'package:peacock/dialog/dialog.dart';
@@ -23,35 +24,84 @@ class HomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.delete),
-            tooltip: '清空队伍并关灯',
-            onPressed: () => _clearAll(context),
-          ),
-          IconButton(
-            icon: const Icon(Icons.person_add_alt),
-            tooltip: '选择成员',
-            onPressed: () {
-              showMyDialog(context, const MemberDialogView());
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.groups),
-            tooltip: '队伍',
-            onPressed: () {
-              showMyDialog(context, const MemberTeamView());
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.bluetooth),
-            tooltip: '蓝牙设备',
-            onPressed: () {
-              showMyDialog(context, const BluetoothView());
-            },
-          ),
-        ],
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(kToolbarHeight),
+        child: Obx(() {
+          final runtime = ProtocolRuntime.to;
+          final showSwitch =
+              Get.find<BlueController>().connectedDevices.length > 1;
+          final on = runtime.broadcastColor.value;
+          final scheme = Theme.of(context).colorScheme;
+
+          return AppBar(
+          leadingWidth: showSwitch ? 76 : 0,
+          leading: showSwitch
+              ? Tooltip(
+                  message: on ? '联控：点头像同步所有设备' : '单独控制：只发给当前设备',
+                  child: Center(
+                    child: Transform.scale(
+                      scale: 0.8,
+                      child: Switch(
+                        value: on,
+                        onChanged: (value) {
+                          runtime.setBroadcastColor(value);
+                          floatingTip(
+                            value ? '已开启联控：点头像同步所有设备' : '已改为：只控制当前设备',
+                            level: FloatingTipLevel.info,
+                          );
+                        },
+                        thumbColor: WidgetStateProperty.resolveWith((states) {
+                          return states.contains(WidgetState.selected)
+                              ? scheme.primary
+                              : scheme.onPrimary.withValues(alpha: 0.75);
+                        }),
+                        trackColor: WidgetStateProperty.resolveWith((states) {
+                          return states.contains(WidgetState.selected)
+                              ? scheme.onPrimary
+                              : scheme.onPrimary.withValues(alpha: 0.28);
+                        }),
+                        trackOutlineColor: WidgetStateProperty.resolveWith((
+                          states,
+                        ) {
+                          return states.contains(WidgetState.selected)
+                              ? scheme.onPrimary
+                              : scheme.onPrimary.withValues(alpha: 0.55);
+                        }),
+                      ),
+                    ),
+                  ),
+                )
+              : null,
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.delete),
+              tooltip: '清空队伍并关灯',
+              onPressed: () => _clearAll(context),
+            ),
+            IconButton(
+              icon: const Icon(Icons.person_add_alt),
+              tooltip: '选择成员',
+              onPressed: () {
+                showMyDialog(context, const MemberDialogView());
+              },
+            ),
+            IconButton(
+              icon: const Icon(Icons.groups),
+              tooltip: '队伍',
+              onPressed: () {
+                showMyDialog(context, const MemberTeamView());
+              },
+            ),
+            IconButton(
+              icon: const Icon(Icons.bluetooth),
+              tooltip: '蓝牙设备',
+              onPressed: () {
+                showMyDialog(context, const BluetoothView());
+              },
+            ),
+          ],
+          );
+        }),
       ),
       body: Obx(() {
         final theme = Theme.of(context);
