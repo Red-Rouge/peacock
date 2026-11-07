@@ -678,6 +678,14 @@ class Team {
       styleUrl: 'assets/transparent.webp',
       subTeam: SubTeam.none,
     ),
+    Member(
+      index: 12,
+      name: '雨夜燕',
+      color: Color(0xFF7E64CF),
+      avatarUrl: 'assets/person/Gakuen IDOLM@STER/280.webp',
+      styleUrl: 'assets/transparent.webp',
+      subTeam: SubTeam.none,
+    ),
   ]);
 
   static final List<BaseTeam> allTeam = [
