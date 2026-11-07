@@ -7,7 +7,7 @@ import 'package:peacock/controller/count/count.dart';
 import 'package:peacock/controller/person/person_controller.dart';
 import 'package:peacock/controller/theme/theme_controller.dart';
 import 'package:peacock/page/ble/bluetooth_off.dart';
-import 'package:peacock/page/home_page.dart';
+import 'package:peacock/page/main_page.dart';
 import 'package:peacock/utils/floating_tip.dart';
 
 void main() {

@@ -23,7 +23,7 @@ class HomeView extends StatelessWidget {
 
       final columns = members.length < 3
           ? 3
-          : (members.length > 6 ? 6 : members.length);
+          : (members.length > 5 ? 5 : members.length);
 
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
