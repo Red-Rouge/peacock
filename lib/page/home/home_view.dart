@@ -4,6 +4,9 @@ import 'package:peacock/controller/ble/bluetooth_device.dart';
 import 'package:peacock/controller/ble/bluetooth_scan.dart';
 import 'package:peacock/controller/person/person_controller.dart';
 import 'package:peacock/data/person.dart';
+import 'package:peacock/protocol/protocol_binding_store.dart';
+import 'package:peacock/protocol/protocol_registry.dart';
+import 'package:peacock/protocol/protocol_runtime.dart';
 import 'package:peacock/utils/floating_tip.dart';
 import 'package:peacock/widget/circular.dart';
 import 'package:peacock/widget/panel_switcher.dart';
@@ -66,6 +69,10 @@ class HomeView extends StatelessWidget {
                       child: _DevicePanel(device: device),
                     ),
                 ],
+                onChanged: (index) {
+                  if (index < 0 || index >= connected.length) return;
+                  ProtocolRuntime.to.setCurrentDevice(connected[index]);
+                },
               ),
             ),
           ],
@@ -152,6 +159,12 @@ class _DevicePanel extends StatelessWidget {
       final reconnecting = device.reconnecting.value;
       final rssi = device.rssi.value;
       final mtu = device.mtu.value;
+      // 自动识别 / 手动指定的结果（RxMap，变化会重建这一块）
+      final state = ProtocolRuntime.to.stateOf(device);
+      // 是不是当前正在控制的那台
+      final isCurrent =
+          ProtocolRuntime.to.currentDeviceId.value ==
+          device.device.remoteId.str;
 
       return Padding(
         padding: const EdgeInsets.fromLTRB(14, 8, 14, 4),
@@ -179,6 +192,24 @@ class _DevicePanel extends StatelessWidget {
                     style: theme.textTheme.titleMedium,
                   ),
                 ),
+                if (isCurrent)
+                  Container(
+                    margin: const EdgeInsets.only(right: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      '控制中',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                  ),
                 if (reconnecting)
                   Text(
                     '重连中…',
@@ -200,10 +231,121 @@ class _DevicePanel extends StatelessWidget {
                 _info(theme, '已收', _formatBytes(device.receivedBytes.value)),
               ],
             ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Text(
+                  '类型',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.hintColor,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    _typeText(state),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: state.isBound
+                          ? null
+                          : (state.isError ? Colors.red : theme.hintColor),
+                    ),
+                  ),
+                ),
+                TextButton(
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  onPressed: () => _pickProtocol(context),
+                  child: const Text('选择'),
+                ),
+              ],
+            ),
+            if (state.isError && state.message != null)
+              Text(
+                state.message!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(color: Colors.red),
+              ),
           ],
         ),
       );
     });
+  }
+
+  static String _typeText(ProtocolState state) {
+    switch (state.status) {
+      case ProtocolStatus.idle:
+        return '未识别';
+      case ProtocolStatus.identifying:
+        return '识别中…';
+      case ProtocolStatus.bound:
+        return '${state.name}（${state.manual ? '手动' : '自动'}）';
+      case ProtocolStatus.unknown:
+        return '未知设备（没有匹配的协议）';
+      case ProtocolStatus.mismatch:
+        return '指定类型不匹配';
+      case ProtocolStatus.failed:
+        return '识别失败';
+    }
+  }
+
+  /// 手动指定这台设备的协议类型（先校验，再保存）
+  Future<void> _pickProtocol(BuildContext context) async {
+    final remoteId = device.device.remoteId.str;
+    await ProtocolBindingStore.instance.ensureLoaded();
+    if (!context.mounted) return;
+    final manualId = ProtocolBindingStore.instance.protocolIdOf(remoteId);
+    final runtime = ProtocolRuntime.to;
+
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('设备类型'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, ''),
+            child: _option(manualId == null, '自动识别（按服务 UUID）'),
+          ),
+          for (final entry in ProtocolRegistry.entries)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, entry.id),
+              child: _option(manualId == entry.id, entry.name),
+            ),
+        ],
+      ),
+    );
+    if (choice == null) return;
+
+    // 失败会返回原因，直接提示，不写绑定
+    final error = await runtime.assignProtocol(device, choice);
+    if (error != null) {
+      floatingTip(error, level: FloatingTipLevel.error);
+      return;
+    }
+
+    if (choice.isEmpty) {
+      floatingTip('已恢复自动识别', level: FloatingTipLevel.info);
+    } else {
+      final name = ProtocolRegistry.entryById(choice)?.name ?? choice;
+      floatingTip('已指定为「$name」', level: FloatingTipLevel.success);
+    }
+  }
+
+  static Widget _option(bool selected, String label) {
+    return Row(
+      children: [
+        Icon(
+          selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+          size: 18,
+        ),
+        const SizedBox(width: 10),
+        Text(label),
+      ],
+    );
   }
 
   Widget _info(ThemeData theme, String label, String value) {

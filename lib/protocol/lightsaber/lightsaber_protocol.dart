@@ -38,8 +38,8 @@ class LightsaberProtocol extends BleProtocol {
       services.any((s) => _uuid(s.serviceUuid).startsWith(servicePrefix));
 
   @override
-  Future<void> bootstrap() async {
-    final services = await device.device.discoverServices();
+  Future<void> bootstrap({List<BluetoothService>? services}) async {
+    final list = services ?? await device.device.discoverServices();
 
     BluetoothCharacteristic? find(
       String prefix, {
@@ -47,7 +47,7 @@ class LightsaberProtocol extends BleProtocol {
       bool writeWithout = false,
       bool notify = false,
     }) {
-      for (final service in services) {
+      for (final service in list) {
         for (final c in service.characteristics) {
           if (!_uuid(c.characteristicUuid).startsWith(prefix)) continue;
           final p = c.properties;
@@ -63,16 +63,20 @@ class LightsaberProtocol extends BleProtocol {
     final notify = find(notifyPrefix, notify: true);
     final withoutResponse = find(writeNoResponsePrefix, writeWithout: true);
 
+    _log(
+      '特征: ${list.expand((s) => s.characteristics).map((c) => c.characteristicUuid.str).join(' | ')}',
+    );
+
     if (write == null) {
-      throw const BleException(
+      throw BleException(
         BleErrorCode.channelNotReady,
-        '未找到写入特征(4fafc201-758b)',
+        '未找到写入特征($writePrefix)，现有: ${_summary(list)}',
       );
     }
     if (notify == null) {
-      throw const BleException(
+      throw BleException(
         BleErrorCode.channelNotReady,
-        '未找到通知特征(4fafc201-758c)',
+        '未找到通知特征($notifyPrefix)，现有: ${_summary(list)}',
       );
     }
 
@@ -84,6 +88,11 @@ class LightsaberProtocol extends BleProtocol {
     );
     _log('通道已绑定');
   }
+
+  static String _summary(List<BluetoothService> services) => services
+      .expand((s) => s.characteristics)
+      .map((c) => c.characteristicUuid.str)
+      .join(' | ');
 
   static String _uuid(Guid guid) => guid.str128.toLowerCase();
 

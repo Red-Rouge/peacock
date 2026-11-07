@@ -11,8 +11,9 @@ abstract class BleProtocol {
 
   String get displayName;
 
-  /// 连接后调用：发现服务、绑通道、必要时的握手
-  Future<void> bootstrap();
+  /// 连接后调用：发现服务、绑通道、必要时的握手。
+  /// [services] 已经发现过就传进来，避免重复 discoverServices。
+  Future<void> bootstrap({List<BluetoothService>? services});
 
   /// 设备主动上报的帧（由 `DeviceController.onFrame` 转发进来）
   void onFrame(List<int> frame) {}
@@ -30,11 +31,16 @@ typedef BleProtocolFactory = BleProtocol Function(DeviceController device);
 class ProtocolEntry {
   const ProtocolEntry({
     required this.id,
+    required this.name,
     required this.matches,
     required this.create,
   });
 
   final String id;
+
+  /// 给用户看的名字（手动指定设备类型时的选项）
+  final String name;
+
   final bool Function(List<BluetoothService> services) matches;
   final BleProtocolFactory create;
 }

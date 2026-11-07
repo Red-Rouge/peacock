@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:get/get.dart';
@@ -8,6 +10,8 @@ import 'package:peacock/controller/person/person_controller.dart';
 import 'package:peacock/controller/theme/theme_controller.dart';
 import 'package:peacock/page/ble/bluetooth_off.dart';
 import 'package:peacock/page/main_page.dart';
+import 'package:peacock/protocol/protocol_binding_store.dart';
+import 'package:peacock/protocol/protocol_runtime.dart';
 import 'package:peacock/utils/floating_tip.dart';
 
 void main() {
@@ -16,11 +20,14 @@ void main() {
   // 多设备并发：设备之间可并行、单设备内部仍串行
   FlutterBluePlus.setOperationQueueMode(OperationQueueMode.perDevice);
 
+  unawaited(ProtocolBindingStore.instance.ensureLoaded());
+
   Get.put(ThemeController());
   Get.put(CountController());
   Get.put(BlueAdapterController());
   Get.put(BlueController());
   Get.put(PersonController());
+  Get.put(ProtocolRuntime());
 
   Get.find<BlueController>().onDeviceError = (error) {
     floatingTip(error.friendly, level: FloatingTipLevel.error);

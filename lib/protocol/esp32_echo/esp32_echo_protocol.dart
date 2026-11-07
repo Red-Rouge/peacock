@@ -37,36 +37,100 @@ class Esp32EchoProtocol extends BleProtocol {
 
   // ---------------- 绑定 ----------------
 
-  static bool matchesServices(List<BluetoothService> services) =>
-      services.any((s) => _is16(s.serviceUuid, serviceUuid));
+  /// 指纹：0xFFF0 服务 + 至少一个可写特征。
+  /// 不强制要求独立通知特征 —— 有的固件写和通知是同一个特征。
+  static bool matchesServices(List<BluetoothService> services) {
+    for (final service in services) {
+      if (!_is16(service.serviceUuid, serviceUuid)) continue;
+      final writable = service.characteristics.any(
+        (c) => c.properties.write || c.properties.writeWithoutResponse,
+      );
+      if (writable) return true;
+    }
+    return false;
+  }
 
   @override
-  Future<void> bootstrap() async {
-    final services = await device.device.discoverServices();
+  Future<void> bootstrap({List<BluetoothService>? services}) async {
+    final list = services ?? await device.device.discoverServices();
 
-    BluetoothCharacteristic? find(String shortUuid) {
-      for (final service in services) {
-        for (final c in service.characteristics) {
-          if (_is16(c.characteristicUuid, shortUuid)) return c;
-        }
+    // 先在 0xFFF0 服务里找，找不到再全量找（有些固件把特征放在别的服务下）
+    final scoped = <BluetoothCharacteristic>[];
+    for (final service in list) {
+      if (_is16(service.serviceUuid, serviceUuid)) {
+        scoped.addAll(service.characteristics);
+      }
+    }
+    final chars = scoped.isNotEmpty
+        ? scoped
+        : list.expand((s) => s.characteristics).toList();
+
+    _log(
+      '特征: ${chars.map((c) => '${c.characteristicUuid.str}(${_props(c)})').join(' | ')}',
+    );
+
+    BluetoothCharacteristic? find(
+      String shortUuid,
+      bool Function(BluetoothCharacteristic c) test,
+    ) {
+      for (final c in chars) {
+        if (_is16(c.characteristicUuid, shortUuid) && test(c)) return c;
       }
       return null;
     }
 
-    _readChar = find(readUuid);
-    final write = find(writeUuid);
-    final notify = find(notifyUuid);
+    BluetoothCharacteristic? any(bool Function(BluetoothCharacteristic c) test) {
+      for (final c in chars) {
+        if (test(c)) return c;
+      }
+      return null;
+    }
+
+    bool writable(BluetoothCharacteristic c) =>
+        c.properties.write || c.properties.writeWithoutResponse;
+    bool notifyable(BluetoothCharacteristic c) =>
+        c.properties.notify || c.properties.indicate;
+
+    _readChar =
+        find(readUuid, (c) => c.properties.read) ?? any((c) => c.properties.read);
+
+    // 有的固件写和通知是同一个特征（比如 0xFFF2 同时支持 WRITE+NOTIFY）
+    final write = find(writeUuid, writable) ?? any(writable);
+    final notify = find(notifyUuid, notifyable) ?? any(notifyable);
 
     if (write == null) {
-      throw const BleException(BleErrorCode.channelNotReady, '未找到写入特征(0xFFF2)');
+      throw BleException(
+        BleErrorCode.channelNotReady,
+        '未找到可写特征，现有: ${_summary(chars)}',
+      );
     }
     if (notify == null) {
-      throw const BleException(BleErrorCode.channelNotReady, '未找到通知特征(0xFFF3)');
+      throw BleException(
+        BleErrorCode.channelNotReady,
+        '未找到可通知特征，现有: ${_summary(chars)}',
+      );
     }
 
     await device.attachChannels(write: write, notify: notify, remember: true);
-    _log('通道已绑定');
+    _log(
+      '通道已绑定: 写=${write.characteristicUuid.str} 通知=${notify.characteristicUuid.str}',
+    );
   }
+
+  static String _props(BluetoothCharacteristic c) {
+    final p = c.properties;
+    return [
+      if (p.read) 'r',
+      if (p.write) 'w',
+      if (p.writeWithoutResponse) 'wnr',
+      if (p.notify) 'n',
+      if (p.indicate) 'i',
+    ].join(',');
+  }
+
+  static String _summary(List<BluetoothCharacteristic> chars) => chars
+      .map((c) => '${c.characteristicUuid.str}(${_props(c)})')
+      .join(' | ');
 
   /// 16 位 UUID 比较：FBP 的 str128 会补成 0000xxxx-0000-1000-…
   static bool _is16(Guid guid, String shortUuid) {

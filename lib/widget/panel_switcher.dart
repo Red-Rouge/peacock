@@ -13,10 +13,24 @@ class PanelItem {
   final Widget child;
 }
 
+/// 小面板切换器：只切换自己这一块区域，不影响页面其它部分。
+///
+/// 通过 [onChanged] 把「当前选中的是第几块」抛给外面，
+/// 这样上层才知道现在正在操作哪台设备。
 class PanelSwitcher extends StatefulWidget {
-  const PanelSwitcher({super.key, required this.panels});
+  const PanelSwitcher({
+    super.key,
+    required this.panels,
+    this.onChanged,
+    this.initialIndex = 0,
+  });
 
   final List<PanelItem> panels;
+
+  /// 切换后回调（首帧也会回调一次，方便上层同步初始状态）
+  final ValueChanged<int>? onChanged;
+
+  final int initialIndex;
 
   @override
   State<PanelSwitcher> createState() => _PanelSwitcherState();
@@ -24,7 +38,17 @@ class PanelSwitcher extends StatefulWidget {
 
 class _PanelSwitcherState extends State<PanelSwitcher> {
   final PageController _controller = PageController();
-  int _index = 0;
+  late int _index = widget.initialIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    // 首帧后同步一次，避免上层不知道当前是哪块
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _notify();
+    });
+  }
 
   @override
   void dispose() {
@@ -32,9 +56,17 @@ class _PanelSwitcherState extends State<PanelSwitcher> {
     super.dispose();
   }
 
+  void _notify() {
+    final panels = widget.panels;
+    if (panels.isEmpty) return;
+    final index = _index.clamp(0, panels.length - 1);
+    widget.onChanged?.call(index);
+  }
+
   void _select(int index) {
     if (index == _index) return;
     setState(() => _index = index);
+    _notify();
     _controller.animateToPage(
       index,
       duration: const Duration(milliseconds: 250),
@@ -53,6 +85,9 @@ class _PanelSwitcherState extends State<PanelSwitcher> {
       if (_controller.hasClients) {
         _controller.jumpToPage(_index);
       }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _notify();
+      });
     }
   }
 
@@ -70,7 +105,10 @@ class _PanelSwitcherState extends State<PanelSwitcher> {
         Expanded(
           child: PageView(
             controller: _controller,
-            onPageChanged: (index) => setState(() => _index = index),
+            onPageChanged: (index) {
+              setState(() => _index = index);
+              _notify();
+            },
             children: <Widget>[for (final panel in panels) panel.child],
           ),
         ),
