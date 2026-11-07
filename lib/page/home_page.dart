@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:peacock/controller/navigation/navigation.dart';
 import 'package:peacock/dialog/dialog.dart';
-import 'package:peacock/page/test/count_page.dart';
+import 'package:peacock/page/home/home_view.dart';
 import 'package:peacock/page/theme/theme_page.dart';
 
 class HomePage extends StatelessWidget {
@@ -12,7 +12,7 @@ class HomePage extends StatelessWidget {
   final PageController pageController = PageController();
 
   final List<Map<String, dynamic>> pageItems = [
-    {'icon': Icons.home, 'name': '主界面', 'target': const CountPage()},
+    {'icon': Icons.home, 'name': '主界面', 'target': const HomeView()},
     {'icon': Icons.color_lens, 'name': '主题', 'target': const ThemePage()},
   ];
 
