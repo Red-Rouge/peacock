@@ -2,6 +2,7 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:peacock/protocol/ble_protocol.dart';
 import 'package:peacock/protocol/esp32_echo/esp32_echo_protocol.dart';
 import 'package:peacock/protocol/lightsaber/lightsaber_protocol.dart';
+import 'package:peacock/protocol/little_peacock/little_peacock_protocol.dart';
 
 /// 协议注册表：登记每类设备的「指纹」与工厂。
 ///
@@ -36,6 +37,12 @@ class ProtocolRegistry {
       name: 'ESP32 测试设备',
       matches: Esp32EchoProtocol.matchesServices,
       create: Esp32EchoProtocol.new,
+    ),
+    ProtocolEntry(
+      id: LittlePeacockProtocol.protocolId,
+      name: '小孔雀',
+      matches: LittlePeacockProtocol.matchesServices,
+      create: LittlePeacockProtocol.new,
     ),
   ];
 
