@@ -66,7 +66,8 @@ class HomeView extends StatelessWidget {
                   for (final device in connected)
                     PanelItem(
                       icon: Icons.bluetooth,
-                      label: device.deviceName,
+                      // 同型号设备同名时，末尾补 remoteId 后 4 位以便区分
+                      label: _deviceLabel(device, connected),
                       child: _DevicePanel(device: device),
                     ),
                 ],
@@ -80,6 +81,18 @@ class HomeView extends StatelessWidget {
         ],
       );
     });
+  }
+
+  /// 底部标签：同型号两台设备同名时补上 id 后 4 位，避免分不清
+  static String _deviceLabel(
+    DeviceController device,
+    List<DeviceController> all,
+  ) {
+    final name = device.deviceName;
+    final sameName = all.where((d) => d.deviceName == name).length;
+    if (sameName <= 1) return name;
+    final id = device.device.remoteId.str;
+    return id.length >= 4 ? '$name·${id.substring(id.length - 4)}' : name;
   }
 
   Future<void> _selectMember(
@@ -179,11 +192,12 @@ class _DevicePanel extends StatelessWidget {
           ProtocolRuntime.to.currentDeviceId.value ==
           device.device.remoteId.str;
 
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(14, 8, 14, 4),
+      // 面板高度有限（多设备时只有 142px），内容超出时可滚动，避免溢出
+      return SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
             Row(
               children: [
