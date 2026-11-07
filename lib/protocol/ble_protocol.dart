@@ -1,0 +1,40 @@
+import 'package:flutter_blue_plus/flutter_blue_plus.dart';
+import 'package:peacock/controller/ble/bluetooth_device.dart';
+
+abstract class BleProtocol {
+  BleProtocol(this.device);
+
+  final DeviceController device;
+
+  /// 协议标识，同时也是「用哪个设备界面」的键
+  String get id;
+
+  String get displayName;
+
+  /// 连接后调用：发现服务、绑通道、必要时的握手
+  Future<void> bootstrap();
+
+  /// 设备主动上报的帧（由 `DeviceController.onFrame` 转发进来）
+  void onFrame(List<int> frame) {}
+
+  /// 无人等待的失败
+  void Function(Object error)? onError;
+
+  /// 断开/销毁
+  void dispose() {}
+}
+
+typedef BleProtocolFactory = BleProtocol Function(DeviceController device);
+
+/// 注册项：连上设备后用 [matches] 判断这台设备归不归我的协议管
+class ProtocolEntry {
+  const ProtocolEntry({
+    required this.id,
+    required this.matches,
+    required this.create,
+  });
+
+  final String id;
+  final bool Function(List<BluetoothService> services) matches;
+  final BleProtocolFactory create;
+}

@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:peacock/controller/ble/bluetooth_device.dart';
+import 'package:peacock/controller/ble/bluetooth_scan.dart';
 import 'package:peacock/controller/person/person_controller.dart';
 import 'package:peacock/data/person.dart';
 import 'package:peacock/utils/floating_tip.dart';
 import 'package:peacock/widget/circular.dart';
+import 'package:peacock/widget/panel_switcher.dart';
 
 class HomeView extends StatelessWidget {
   const HomeView({super.key});
@@ -12,14 +15,12 @@ class HomeView extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final person = Get.find<PersonController>();
+    final blue = Get.find<BlueController>();
 
     return Obx(() {
       final members = List<Member>.of(person.members);
       final current = person.curIndex.value;
-
-      if (members.isEmpty) {
-        return _EmptyQueue(theme: theme);
-      }
+      final connected = blue.connectedDevices;
 
       final columns = members.length < 3
           ? 3
@@ -29,26 +30,45 @@ class HomeView extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
-            child: GridView.builder(
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: columns,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                // 格子做成正方形：头像才能铺满且不被拉伸裁剪
-                childAspectRatio: 1,
-              ),
-              itemCount: members.length,
-              itemBuilder: (context, index) {
-                return _QueueItem(
-                  member: members[index],
-                  isCurrent: index == current,
-                  onTap: () => person.jumpTo(index),
-                  onLongPress: () => _remove(person, members[index]),
-                );
-              },
-            ),
+            child: members.isEmpty
+                ? _EmptyQueue(theme: theme)
+                : GridView.builder(
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: columns,
+                      crossAxisSpacing: 12,
+                      mainAxisSpacing: 12,
+                      childAspectRatio: 1,
+                    ),
+                    itemCount: members.length,
+                    itemBuilder: (context, index) {
+                      return _QueueItem(
+                        member: members[index],
+                        isCurrent: index == current,
+                        onTap: () => person.jumpTo(index),
+                        onLongPress: () => _remove(person, members[index]),
+                      );
+                    },
+                  ),
           ),
+
+          // 底部：每个已连接设备一个小面板；没有设备时整块不显示
+          if (connected.isNotEmpty) ...[
+            Divider(height: 1, color: theme.dividerColor),
+            SizedBox(
+              height: 190,
+              child: PanelSwitcher(
+                panels: <PanelItem>[
+                  for (final device in connected)
+                    PanelItem(
+                      icon: Icons.bluetooth,
+                      label: device.deviceName,
+                      child: _DevicePanel(device: device),
+                    ),
+                ],
+              ),
+            ),
+          ],
         ],
       );
     });
@@ -115,5 +135,94 @@ class _EmptyQueue extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+class _DevicePanel extends StatelessWidget {
+  const _DevicePanel({required this.device});
+
+  final DeviceController device;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Obx(() {
+      final connected = device.isConnected;
+      final reconnecting = device.reconnecting.value;
+      final rssi = device.rssi.value;
+      final mtu = device.mtu.value;
+
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(14, 8, 14, 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  connected
+                      ? Icons.bluetooth_connected
+                      : Icons.bluetooth_disabled,
+                  size: 18,
+                  color: connected
+                      ? theme.colorScheme.primary
+                      : theme.hintColor,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    device.deviceName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+                if (reconnecting)
+                  Text(
+                    '重连中…',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: Colors.orange,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 24,
+              runSpacing: 10,
+              children: [
+                _info(theme, '状态', connected ? '已连接' : '未连接'),
+                _info(theme, '信号', '$rssi dBm'),
+                _info(theme, 'MTU', '${mtu}B'),
+                _info(theme, '已发', _formatBytes(device.sentBytes.value)),
+                _info(theme, '已收', _formatBytes(device.receivedBytes.value)),
+              ],
+            ),
+          ],
+        ),
+      );
+    });
+  }
+
+  Widget _info(ThemeData theme, String label, String value) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: theme.textTheme.labelSmall?.copyWith(color: theme.hintColor),
+        ),
+        Text(value, style: theme.textTheme.bodyMedium),
+      ],
+    );
+  }
+
+  static String _formatBytes(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    final kb = bytes / 1024;
+    return '${kb.toStringAsFixed(kb >= 100 ? 0 : 1)} KB';
   }
 }
