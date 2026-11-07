@@ -6,6 +6,7 @@ import 'package:peacock/controller/ble/ble_exception.dart';
 import 'package:peacock/protocol/ble_protocol.dart';
 import 'package:peacock/protocol/color_device.dart';
 import 'package:peacock/protocol/lightsaber/lightsaber_frame.dart';
+import 'package:peacock/protocol/lightsaber/lightsaber_panel.dart';
 import 'package:peacock/utils/ble_log.dart';
 
 /// 光剑协议（移植自 ll_controller_2 的 LED 控制器协议）。
@@ -32,6 +33,9 @@ class LightsaberProtocol extends BleProtocol implements ColorDevice {
 
   @override
   String get displayName => '光剑';
+
+  @override
+  Widget? buildPanel(BuildContext context) => LightsaberPanel(device: device);
 
   // ---------------- 绑定 ----------------
 
@@ -107,7 +111,12 @@ class LightsaberProtocol extends BleProtocol implements ColorDevice {
     int offTime = 0,
   }) {
     return device.send(
-      LightsaberFrame.color(color, main: main, onTime: onTime, offTime: offTime),
+      LightsaberFrame.color(
+        color,
+        main: main,
+        onTime: onTime,
+        offTime: offTime,
+      ),
     );
   }
 

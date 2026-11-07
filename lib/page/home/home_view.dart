@@ -29,56 +29,105 @@ class HomeView extends StatelessWidget {
           ? 3
           : (members.length > 5 ? 5 : members.length);
 
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: members.isEmpty
-                ? _EmptyQueue(theme: theme)
-                : GridView.builder(
-                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: columns,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                      childAspectRatio: 1,
-                    ),
-                    itemCount: members.length,
-                    itemBuilder: (context, index) {
-                      return _QueueItem(
-                        member: members[index],
-                        isCurrent: index == current,
-                        onTap: () =>
-                            _selectMember(person, index, members[index]),
-                        onLongPress: () => _remove(person, members[index]),
-                      );
+      final panelWidgets = <String, Widget>{
+        for (final device in connected)
+          device.device.remoteId.str: _panelFor(device, context),
+      };
+
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final hasPanel = connected.isNotEmpty;
+
+          const double sidePadding = 12;
+          const double gridSpacing = 12;
+          final double cell =
+              (constraints.maxWidth -
+                  sidePadding * 2 -
+                  (columns - 1) * gridSpacing) /
+              columns;
+          final int rows = members.isEmpty
+              ? 1
+              : (members.length / columns).ceil();
+          final double gridNatural =
+              4 + rows * cell + (rows - 1) * gridSpacing + 12;
+
+          const double gap = 10;
+          final double panelMin = connected.length > 1 ? 170 : 150;
+
+          final double maxGrid = hasPanel
+              ? (constraints.maxHeight - gap - panelMin)
+              : constraints.maxHeight;
+          final double gridHeight = gridNatural.clamp(
+            0,
+            maxGrid < 0 ? 0 : maxGrid,
+          );
+          final double panelHeight = hasPanel
+              ? (constraints.maxHeight - gridHeight - gap) < panelMin
+                    ? panelMin
+                    : constraints.maxHeight - gridHeight - gap
+              : 0;
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                height: gridHeight,
+                child: members.isEmpty
+                    ? _EmptyQueue(theme: theme)
+                    : GridView.builder(
+                        physics: gridNatural > maxGrid
+                            ? null
+                            : const NeverScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(
+                          sidePadding,
+                          4,
+                          sidePadding,
+                          12,
+                        ),
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: columns,
+                          crossAxisSpacing: gridSpacing,
+                          mainAxisSpacing: gridSpacing,
+                          childAspectRatio: 1,
+                        ),
+                        itemCount: members.length,
+                        itemBuilder: (context, index) {
+                          return _QueueItem(
+                            member: members[index],
+                            isCurrent: index == current,
+                            onTap: () =>
+                                _selectMember(person, index, members[index]),
+                            onLongPress: () => _remove(person, members[index]),
+                          );
+                        },
+                      ),
+              ),
+
+              if (hasPanel) ...[
+                const SizedBox(height: gap),
+                SizedBox(
+                  height: panelHeight,
+                  child: PanelSwitcher(
+                    panels: <PanelItem>[
+                      for (final device in connected)
+                        PanelItem(
+                          icon: Icons.bluetooth,
+                          label: _deviceLabel(device, connected),
+                          child:
+                              panelWidgets[device.device.remoteId.str] ??
+                              _DevicePanel(device: device),
+                        ),
+                    ],
+                    onChanged: (index) {
+                      if (index < 0 || index >= connected.length) return;
+                      ProtocolRuntime.to.setCurrentDevice(connected[index]);
                     },
                   ),
-          ),
-
-          // 底部：每个已连接设备一个小面板；没有设备时整块不显示
-          if (connected.isNotEmpty) ...[
-            Divider(height: 1, color: theme.dividerColor),
-            SizedBox(
-              height: 190,
-              child: PanelSwitcher(
-                panels: <PanelItem>[
-                  for (final device in connected)
-                    PanelItem(
-                      icon: Icons.bluetooth,
-                      // 同型号设备同名时，末尾补 remoteId 后 4 位以便区分
-                      label: _deviceLabel(device, connected),
-                      child: _DevicePanel(device: device),
-                    ),
-                ],
-                onChanged: (index) {
-                  if (index < 0 || index >= connected.length) return;
-                  ProtocolRuntime.to.setCurrentDevice(connected[index]);
-                },
-              ),
-            ),
-          ],
-        ],
+                ),
+              ],
+            ],
+          );
+        },
       );
     });
   }
@@ -93,6 +142,14 @@ class HomeView extends StatelessWidget {
     if (sameName <= 1) return name;
     final id = device.device.remoteId.str;
     return id.length >= 4 ? '$name·${id.substring(id.length - 4)}' : name;
+  }
+
+  static Widget _panelFor(DeviceController device, BuildContext context) {
+    final runtime = ProtocolRuntime.to;
+    final state = runtime.stateOf(device);
+    if (!state.isBound) return _DevicePanel(device: device);
+    final protocol = runtime.protocolOf(device);
+    return protocol?.buildPanel(context) ?? _DevicePanel(device: device);
   }
 
   Future<void> _selectMember(

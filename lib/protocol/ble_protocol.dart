@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:peacock/controller/ble/bluetooth_device.dart';
 
@@ -17,6 +18,8 @@ abstract class BleProtocol {
 
   /// 设备主动上报的帧（由 `DeviceController.onFrame` 转发进来）
   void onFrame(List<int> frame) {}
+
+  Widget? buildPanel(BuildContext context) => null;
 
   /// 无人等待的失败
   void Function(Object error)? onError;

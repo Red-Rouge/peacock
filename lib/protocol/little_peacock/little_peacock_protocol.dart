@@ -6,6 +6,7 @@ import 'package:peacock/controller/ble/ble_exception.dart';
 import 'package:peacock/protocol/ble_protocol.dart';
 import 'package:peacock/protocol/color_device.dart';
 import 'package:peacock/protocol/little_peacock/little_peacock_frame.dart';
+import 'package:peacock/protocol/little_peacock/little_peacock_panel.dart';
 import 'package:peacock/utils/ble_log.dart';
 
 class LittlePeacockProtocol extends BleProtocol implements ColorDevice {
@@ -22,6 +23,10 @@ class LittlePeacockProtocol extends BleProtocol implements ColorDevice {
 
   @override
   String get displayName => '小孔雀';
+
+  @override
+  Widget? buildPanel(BuildContext context) =>
+      LittlePeacockPanel(device: device);
 
   /// 设备应答帧
   final StreamController<List<int>> _responses =
