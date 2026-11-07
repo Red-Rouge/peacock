@@ -227,5 +227,5 @@ class BluebirdTeam extends BaseTeam {
 
 class GmsTeam extends BaseTeam {
   GmsTeam(super.members)
-    : super(url: teamIconUrlMap[GmsTeam]!, teamName: 'Gms');
+    : super(url: teamIconUrlMap[GmsTeam]!, teamName: '学院偶像大师');
 }

@@ -80,6 +80,17 @@ class DeviceController extends GetxController {
   /// 有人 await 的操作不经过这里——它们直接抛 [BleException]。
   void Function(BleException error)? onError;
 
+  /// 分帧器：为空时「一条通知算一帧」。
+  /// 设备主动上报的长帧跨多条通知时，必须设置它来重组。
+  FrameParseFn? get frameParser => _engine.frameParser;
+  set frameParser(FrameParseFn? parser) => _engine.frameParser = parser;
+
+  /// 没匹配上「在途请求」的帧（设备主动上报）。
+  void Function(List<int> frame)? onFrame;
+
+  /// 每条通知的原始字节（分帧前，请求应答也算），用于监控/抓包/录波。
+  void Function(List<int> data)? onRawNotify;
+
   int _connectGeneration = 0;
 
   Timer? _reconnectTimer;
@@ -168,7 +179,7 @@ class DeviceController extends GetxController {
   void onInit() {
     super.onInit();
     _engine
-      ..onFrame = _onUnsolicitedFrame
+      ..onFrame = _handleFrame
       ..onLinkUnhealthy = () {
         unawaited(_recoverLink());
       };
@@ -717,12 +728,21 @@ class DeviceController extends GetxController {
     }
   }
 
+  /// 主动上报帧：先记日志，再交给上层（协议层 / 监控）
+  void _handleFrame(List<int> frame) {
+    _onUnsolicitedFrame(frame);
+    onFrame?.call(frame);
+  }
+
   void _onUnsolicitedFrame(List<int> frame) {
     _appendLog('${_stamp()} [主动] ${frame.toHexString()}');
   }
 
   void _onReceived(List<int> data) {
     if (data.isEmpty) return;
+
+    // 原始通知字节（分帧前）：监控用，不影响主流程
+    onRawNotify?.call(data);
 
     receivedBytes.value += data.length;
     lastReceivedHex.value = data.toHexString();
@@ -804,6 +824,11 @@ class DeviceController extends GetxController {
     _logFlushTimer?.cancel();
     _engine.detachChannels();
     _engine.abort(reason: '控制器销毁');
+    // 接收钩子置空：避免上层持有的协议对象被这里拖住
+    onFrame = null;
+    onRawNotify = null;
+    onConnected = null;
+    _engine.frameParser = null;
     _activeConnectionIds.remove(device.remoteId.str);
     if (isConnected) {
       unawaited(device.disconnect().catchError((_) {}));
