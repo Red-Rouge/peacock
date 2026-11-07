@@ -10,6 +10,8 @@ enum BleErrorCode {
   aborted,
   queueFull,
   connectionLimitReached,
+
+  linkUnhealthy,
 }
 
 class BleException implements Exception {
@@ -43,6 +45,8 @@ class BleException implements Exception {
         return '发送队列已满，请稍后再试';
       case BleErrorCode.connectionLimitReached:
         return '同时连接的设备数已达上限，请先断开其他设备';
+      case BleErrorCode.linkUnhealthy:
+        return '连接不稳定：$message';
     }
   }
 

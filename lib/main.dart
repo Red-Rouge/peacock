@@ -22,6 +22,10 @@ void main() {
   Get.put(BlueController());
   Get.put(PersonController());
 
+  Get.find<BlueController>().onDeviceError = (error) {
+    floatingTip(error.friendly, level: FloatingTipLevel.error);
+  };
+
   runApp(const MyApp());
 }
 

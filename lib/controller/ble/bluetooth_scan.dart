@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:get/get.dart';
+import 'package:peacock/controller/ble/ble_exception.dart';
 import 'package:peacock/controller/ble/ble_store.dart';
 import 'package:peacock/controller/ble/bluetooth_device.dart';
 import 'package:peacock/utils/ble_log.dart';
@@ -23,6 +24,13 @@ class BlueController extends GetxController {
 
   /// 当前选中的设备（详情面板；全局状态，不随页面生命周期丢弃）
   final Rx<DeviceController?> selectedDevice = Rx<DeviceController?>(null);
+
+  /// 每台设备的「无人等待的失败」都汇总到这里，由 UI 决定怎么提示
+  void Function(BleException error)? onDeviceError;
+
+  void _wireDevice(DeviceController device) {
+    device.onError = (error) => onDeviceError?.call(error);
+  }
 
   StreamSubscription<List<ScanResult>>? _scanSub;
   StreamSubscription<bool>? _scanningSub;
@@ -51,13 +59,10 @@ class BlueController extends GetxController {
       _onScanResults,
       onError: (Object e) => _onScanError(e),
     );
-    _scanningSub = FlutterBluePlus.isScanning.listen(
-      (v) {
-        isScanning.value = v;
-        _log(v ? '扫描状态: 扫描中' : '扫描状态: 已停止');
-      },
-      onError: (Object e) => _onScanError(e),
-    );
+    _scanningSub = FlutterBluePlus.isScanning.listen((v) {
+      isScanning.value = v;
+      _log(v ? '扫描状态: 扫描中' : '扫描状态: 已停止');
+    }, onError: (Object e) => _onScanError(e));
     // 蓝牙一打开就恢复已知设备（冷启动/重启后自动重连）
     _adapterSub = FlutterBluePlus.adapterState.listen((state) {
       if (state == BluetoothAdapterState.on) {
@@ -66,30 +71,40 @@ class BlueController extends GetxController {
     });
   }
 
-  /// 申请/检查扫描所需权限，返回是否放行
+  /// 申请/检查扫描所需权限，返回是否放行。
   Future<bool> ensurePermissions() async {
     final statuses = await [
       Permission.bluetoothScan,
       Permission.bluetoothConnect,
-      Permission.locationWhenInUse,
     ].request();
     for (final e in statuses.entries) {
       _log('权限 ${e.key}: ${e.value}');
     }
 
     final denied = statuses.entries.where((e) => !e.value.isGranted).toList();
-    if (denied.isEmpty) {
-      permissionBlocked.value = false;
-      return true;
+    if (denied.isNotEmpty) {
+      final permanent = denied.any((e) => e.value.isPermanentlyDenied);
+      permissionBlocked.value = permanent;
+      final names = denied
+          .map((e) => e.key.toString().split('.').last)
+          .join('、');
+      message.value = permanent
+          ? '蓝牙权限被永久拒绝（$names），请在系统设置里手动开启'
+          : '蓝牙权限未授予（$names），无法扫描';
+      _log('❌ ${message.value}');
+      return false;
     }
-    final permanent = denied.any((e) => e.value.isPermanentlyDenied);
-    permissionBlocked.value = permanent;
-    final names = denied.map((e) => e.key.toString().split('.').last).join('、');
-    message.value = permanent
-        ? '蓝牙权限被永久拒绝（$names），请在系统设置里手动开启'
-        : '蓝牙权限未授予（$names），无法扫描';
-    _log('❌ ${message.value}');
-    return false;
+
+    permissionBlocked.value = false;
+
+    // Android 11 及以下扫描 BLE 需要定位权限；12+ 请求会被系统直接忽略
+    final location = await Permission.locationWhenInUse.request();
+    if (location.isGranted) {
+      _log('定位权限: granted（Android 11- 需要）');
+    } else {
+      _log('定位权限: $location（Android 12+ 不需要，忽略）');
+    }
+    return true;
   }
 
   /// 跳系统设置页（权限被永久拒绝时给用户用）
@@ -126,6 +141,7 @@ class BlueController extends GetxController {
           DeviceController(device: BluetoothDevice.fromId(id), known: known),
           tag: id,
         );
+        _wireDevice(created);
         _cache[id] = created;
         controller = created;
       }
@@ -145,15 +161,15 @@ class BlueController extends GetxController {
     }
   }
 
-  Future<void> startScan() async {
+  /// 开始扫描。权限不足时直接返回 false（UI 有横幅提示）；扫描启动失败则抛异常。
+  Future<bool> startScan() async {
     message.value = '';
     _log('请求开始扫描，适配器状态: ${FlutterBluePlus.adapterStateNow}');
 
-    if (!await ensurePermissions()) return;
+    if (!await ensurePermissions()) return false;
 
-    // 开始扫描
+    _log('调用 FlutterBluePlus.startScan(timeout: 8s) ...');
     try {
-      _log('调用 FlutterBluePlus.startScan(timeout: 8s) ...');
       await FlutterBluePlus.startScan(
         timeout: const Duration(seconds: 8),
         // Android 12+ 用 neverForLocation 的 BLUETOOTH_SCAN 即可，无需定位权限；
@@ -161,9 +177,18 @@ class BlueController extends GetxController {
         androidUsesFineLocation: false,
       );
       _log('startScan 调用成功，等待扫描结果...');
+      return true;
     } catch (e) {
       _log('❌ startScan 异常: $e');
-      message.value = '扫描失败: $e';
+      final text = e.toString().toLowerCase();
+      throw BleException(
+        BleErrorCode.notConnected,
+        text.contains('location') || text.contains('permission')
+            // Android 11 及以下才有这条路径
+            ? '扫描失败：系统版本较低，需要授予「定位」权限'
+            : '扫描失败: $e',
+        cause: e,
+      );
     }
   }
 
@@ -201,6 +226,7 @@ class BlueController extends GetxController {
           DeviceController(device: r.device, rssiValue: r.rssi),
           tag: id,
         );
+        _wireDevice(controller);
         _cache[id] = controller;
         devices.add(controller);
       }

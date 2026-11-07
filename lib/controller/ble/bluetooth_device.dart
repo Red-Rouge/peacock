@@ -19,8 +19,8 @@ class DeviceController extends GetxController {
     required this.device,
     int rssiValue = -100,
     KnownDevice? known,
-  })  : _known = known,
-        _autoConnectOnLaunch = known?.autoConnect ?? true {
+  }) : _known = known,
+       _autoConnectOnLaunch = known?.autoConnect ?? true {
     rssi.value = rssiValue;
     rssiCache = rssiValue;
     _binding = known?.binding;
@@ -75,6 +75,10 @@ class DeviceController extends GetxController {
 
   /// 每次连接成功后的回调：协议层把「发现服务 + attachChannels」挂到这里。
   Future<void> Function()? onConnected;
+
+  /// 无人等待的失败
+  /// 有人 await 的操作不经过这里——它们直接抛 [BleException]。
+  void Function(BleException error)? onError;
 
   int _connectGeneration = 0;
 
@@ -234,6 +238,13 @@ class DeviceController extends GetxController {
     if (reconnectAttempts.value >= maxReconnectAttempts.value) {
       _log('重连次数已达上限(${maxReconnectAttempts.value})，停止重连');
       reconnecting.value = false;
+      // 放弃重连属于无人等待的失败，通知 UI 一次
+      onError?.call(
+        BleException(
+          BleErrorCode.linkUnhealthy,
+          '重连 ${maxReconnectAttempts.value} 次仍失败，请手动重连',
+        ),
+      );
       return;
     }
 
@@ -242,7 +253,9 @@ class DeviceController extends GetxController {
     reconnecting.value = true;
     // 指数退避：2, 4, 8, 15, 15 秒
     final seconds = min(1 << reconnectAttempts.value, 15);
-    _log('${reconnectAttempts.value}/${maxReconnectAttempts.value} 次重连将在 ${seconds}s 后执行');
+    _log(
+      '${reconnectAttempts.value}/${maxReconnectAttempts.value} 次重连将在 ${seconds}s 后执行',
+    );
     _reconnectTimer?.cancel();
     _reconnectTimer = Timer(Duration(seconds: seconds), () {
       _reconnectTimerPending = false;
@@ -269,7 +282,6 @@ class DeviceController extends GetxController {
         BleErrorCode.connectionLimitReached,
         '同时连接数已达上限($maxConcurrentConnections)',
       );
-      message.value = e.friendly;
       _log('❌ ${e.message}，当前已连 ${_activeConnectionIds.length} 台');
       throw e;
     }
@@ -301,11 +313,9 @@ class DeviceController extends GetxController {
         _log('❌ 连接后处理失败: $e');
       }
 
-      message.value = '已连接，MTU=${mtu.value}'
-          '${channelsReady ? '' : '（通道待配置）'}';
       _log('连接成功: $deviceName, MTU=${mtu.value}, 通道就绪=$channelsReady');
     } catch (e) {
-      message.value = '连接失败: $e';
+      // 错误只往上抛，不在这里写 message、也不弹提示
       _log('❌ 连接失败: $deviceName, $e');
       rethrow;
     } finally {
@@ -345,7 +355,10 @@ class DeviceController extends GetxController {
         await Future<void>.sync(hook);
       } catch (e) {
         _log('❌ onConnected 钩子失败: $e');
-        message.value = '通道配置失败: $e';
+        // 通道配置失败没人 await，走事件通知
+        onError?.call(
+          BleException(BleErrorCode.channelNotReady, '通道配置失败: $e', cause: e),
+        );
       }
     }
     // 记住这台设备：下次冷启动可以直接连回来
@@ -424,7 +437,9 @@ class DeviceController extends GetxController {
       _log('重连后通道已重绑');
     } catch (e) {
       _log('❌ 重连后重绑通道失败: $e');
-      message.value = '通道重绑失败: $e';
+      onError?.call(
+        BleException(BleErrorCode.channelNotReady, '通道重绑失败: $e', cause: e),
+      );
     }
   }
 
@@ -433,7 +448,7 @@ class DeviceController extends GetxController {
     if (_recovering || !isConnected) return;
     if (!autoReconnect.value) {
       _log('链路异常，但自动重连已关闭，跳过自愈');
-      message.value = '链路异常：连续写失败';
+      onError?.call(BleException(BleErrorCode.linkUnhealthy, '连续写失败，且自动重连已关闭'));
       return;
     }
     // 防止「连上就失败 → 自愈 → 再失败」的死循环
@@ -517,8 +532,7 @@ class DeviceController extends GetxController {
       try {
         final p = notify.properties;
         // forceIndications 仅 Android 支持，其它平台断言会触发
-        final forceIndications =
-            Platform.isAndroid && p.indicate && !p.notify;
+        final forceIndications = Platform.isAndroid && p.indicate && !p.notify;
         final hasCccd = await notify.setNotifyValue(
           true,
           timeout: 10,
@@ -528,8 +542,10 @@ class DeviceController extends GetxController {
         _notifySub = notify.lastValueStream.listen(
           _onReceived,
           onError: (Object e) {
-            message.value = '接收流异常: $e';
             _log('❌ 接收流异常: $e');
+            onError?.call(
+              BleException(BleErrorCode.notifyFailed, '接收流异常: $e', cause: e),
+            );
           },
         );
         _notifying = true;
@@ -539,13 +555,8 @@ class DeviceController extends GetxController {
       } catch (e) {
         _notifySub?.cancel();
         _notifySub = null;
-        message.value = '订阅通知失败: $e';
         _log('❌ 订阅通知失败: $e');
-        throw BleException(
-          BleErrorCode.notifyFailed,
-          '订阅通知失败: $e',
-          cause: e,
-        );
+        throw BleException(BleErrorCode.notifyFailed, '订阅通知失败: $e', cause: e);
       }
     } else {
       _notifySub?.cancel();
@@ -601,7 +612,8 @@ class DeviceController extends GetxController {
     if (c == null) return;
     final p = c.properties;
     // properties 全 false 说明服务缓存里没有它，此时不做判定，避免误杀
-    final known = p.read ||
+    final known =
+        p.read ||
         p.write ||
         p.writeWithoutResponse ||
         p.notify ||
@@ -610,17 +622,15 @@ class DeviceController extends GetxController {
         p.authenticatedSignedWrites ||
         p.extendedProperties;
     if (known && !p.write && !p.writeWithoutResponse) {
-      throw BleException(
-        BleErrorCode.channelNotReady,
-        '${c.uuid} 不支持写入',
-      );
+      throw BleException(BleErrorCode.channelNotReady, '${c.uuid} 不支持写入');
     }
   }
 
   static void _validateNotify(BluetoothCharacteristic? c) {
     if (c == null) return;
     final p = c.properties;
-    final known = p.read ||
+    final known =
+        p.read ||
         p.write ||
         p.writeWithoutResponse ||
         p.notify ||
@@ -629,10 +639,7 @@ class DeviceController extends GetxController {
         p.authenticatedSignedWrites ||
         p.extendedProperties;
     if (known && !p.notify && !p.indicate) {
-      throw BleException(
-        BleErrorCode.notifyFailed,
-        '${c.uuid} 不支持通知',
-      );
+      throw BleException(BleErrorCode.notifyFailed, '${c.uuid} 不支持通知');
     }
   }
 
@@ -645,7 +652,7 @@ class DeviceController extends GetxController {
       lastSentHex.value = bytes.toHexString();
       message.value = '已发送 ${bytes.length} 字节';
     } catch (e) {
-      _handleSendError(e);
+      _logSendError(e);
       rethrow;
     }
   }
@@ -659,7 +666,7 @@ class DeviceController extends GetxController {
       lastSentHex.value = bytes.toHexString();
       message.value = '已发送 ${bytes.length} 字节';
     } catch (e) {
-      _handleSendError(e);
+      _logSendError(e);
       rethrow;
     }
   }
@@ -683,35 +690,29 @@ class DeviceController extends GetxController {
       message.value = '发送成功，收到应答 ${data.length} 字节';
       return data;
     } catch (e) {
-      _handleSendError(e);
+      _logSendError(e);
       rethrow;
     }
   }
 
+  /// 发送前置校验：不合格直接抛，由调用方决定怎么提示
   void _assertUsable(List<int> bytes) {
     if (!isConnected) {
-      const e = BleException(BleErrorCode.notConnected, '设备未连接');
-      message.value = e.friendly;
-      throw e;
+      throw const BleException(BleErrorCode.notConnected, '设备未连接');
     }
     if (!channelsReady) {
-      const e = BleException(BleErrorCode.channelNotReady, '通道未就绪');
-      message.value = e.friendly;
-      throw e;
+      throw const BleException(BleErrorCode.channelNotReady, '通道未就绪');
     }
     if (bytes.isEmpty) {
-      const e = BleException(BleErrorCode.emptyPayload, '发送内容为空');
-      message.value = e.friendly;
-      throw e;
+      throw const BleException(BleErrorCode.emptyPayload, '发送内容为空');
     }
   }
 
-  void _handleSendError(Object e) {
+  /// 只记日志，不写 message、不弹提示
+  void _logSendError(Object e) {
     if (e is BleException) {
-      message.value = e.friendly;
       _log('❌ ${e.code.name}: ${e.message}');
     } else {
-      message.value = '发送失败: $e';
       _log('❌ 发送失败: $e');
     }
   }
@@ -787,7 +788,8 @@ class DeviceController extends GetxController {
       // androidDelay: 0 避免默认 2 秒的断开延时
       await device.disconnect(androidDelay: 0);
     } catch (e) {
-      message.value = '断开失败: $e';
+      _log('❌ 断开失败: $deviceName, $e');
+      rethrow;
     } finally {
       isDisconnecting.value = false;
     }
