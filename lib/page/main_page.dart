@@ -5,6 +5,8 @@ import 'package:peacock/controller/person/person_controller.dart';
 import 'package:peacock/dialog/dialog.dart';
 import 'package:peacock/page/home/home_view.dart';
 import 'package:peacock/page/theme/theme_page.dart';
+import 'package:peacock/protocol/protocol_runtime.dart';
+import 'package:peacock/utils/floating_tip.dart';
 import 'package:peacock/widget/backanimation.dart';
 
 class HomePage extends StatelessWidget {
@@ -24,11 +26,9 @@ class HomePage extends StatelessWidget {
       appBar: AppBar(
         actions: [
           IconButton(
-            icon: Icon(Icons.delete),
-            tooltip: "删除全部",
-            onPressed: () {
-              Get.find<PersonController>().clearMembers();
-            },
+            icon: const Icon(Icons.delete),
+            tooltip: '清空队伍并关灯',
+            onPressed: () => _clearAll(context),
           ),
           IconButton(
             icon: const Icon(Icons.person_add_alt),
@@ -112,6 +112,28 @@ class HomePage extends StatelessWidget {
           }).toList(),
         );
       }),
+    );
+  }
+
+  /// 清空队伍，并让所有支持颜色的设备置黑
+  Future<void> _clearAll(BuildContext context) async {
+    Get.find<PersonController>().clearMembers();
+
+    final result = await ProtocolRuntime.to.clearAllDevices();
+    if (result.available == 0) {
+      floatingTip('已清空队伍（没有可控颜色的设备）', level: FloatingTipLevel.info);
+      return;
+    }
+    if (result.allOk) {
+      floatingTip(
+        '已清空队伍，${result.succeeded} 台设备已置黑',
+        level: FloatingTipLevel.success,
+      );
+      return;
+    }
+    floatingTip(
+      '置黑 ${result.succeeded}/${result.available} 台：${result.failed.first}',
+      level: FloatingTipLevel.error,
     );
   }
 }

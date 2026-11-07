@@ -1,13 +1,34 @@
 import 'dart:async';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:get/get.dart';
 import 'package:peacock/controller/ble/bluetooth_device.dart';
 import 'package:peacock/controller/ble/bluetooth_scan.dart';
 import 'package:peacock/protocol/ble_protocol.dart';
+import 'package:peacock/protocol/color_device.dart';
 import 'package:peacock/protocol/protocol_binding_store.dart';
 import 'package:peacock/protocol/protocol_registry.dart';
 import 'package:peacock/utils/ble_log.dart';
+
+/// 批量操作结果（例如「所有设备置黑」）
+class DeviceCommandResult {
+  const DeviceCommandResult({
+    required this.available,
+    required this.succeeded,
+    required this.failed,
+  });
+
+  /// 具备该能力的设备数
+  final int available;
+
+  final int succeeded;
+
+  /// 失败原因（`设备名: 错误`）
+  final List<String> failed;
+
+  bool get allOk => available > 0 && failed.isEmpty;
+}
 
 enum ProtocolStatus {
   /// 还没识别（未连接）
@@ -139,6 +160,68 @@ class ProtocolRuntime extends GetxController {
 
   ProtocolState stateOf(DeviceController device) =>
       states[device.device.remoteId.str] ?? const ProtocolState();
+
+  // ---------------- 颜色指令 ----------------
+
+  /// 当前控制设备能否设颜色
+  bool get currentCanSetColor => currentProtocol is ColorDevice;
+
+  /// 把颜色发给「当前控制设备」。
+  ///
+  /// 返回 null 表示已发出；返回字符串是给用户看的原因
+  /// （没设备 / 没识别出类型 / 该类型不支持颜色 / 发送失败）。
+  Future<String?> applyColorToCurrent(Color color) async {
+    final device = currentDevice;
+    if (device == null || !device.isConnected) {
+      return '没有已连接的设备';
+    }
+
+    final state = stateOf(device);
+    if (!state.isBound) {
+      return '当前设备还没识别出类型，先连接或手动指定';
+    }
+
+    final protocol = protocolOf(device);
+    if (protocol is! ColorDevice) {
+      return '「${state.name ?? device.deviceName}」不支持设置颜色';
+    }
+
+    try {
+      await protocol.applyColor(color);
+      _log('已发送颜色 ${color.toARGB32().toRadixString(16)} → ${device.deviceName}');
+      return null;
+    } catch (e) {
+      _log('发送颜色失败: $e');
+      return '发送失败：$e';
+    }
+  }
+
+  /// 所有设备置黑
+  Future<DeviceCommandResult> clearAllDevices() async {
+    var available = 0;
+    var succeeded = 0;
+    final failed = <String>[];
+
+    for (final device in _blue.connectedDevices) {
+      final protocol = protocolOf(device);
+      if (protocol is! ColorDevice) continue;
+      available++;
+      try {
+        await protocol.clear();
+        succeeded++;
+      } catch (e) {
+        failed.add('${device.deviceName}: $e');
+        _log('置黑失败 ${device.deviceName}: $e');
+      }
+    }
+
+    _log('置黑: $succeeded/$available 成功，失败 ${failed.length}');
+    return DeviceCommandResult(
+      available: available,
+      succeeded: succeeded,
+      failed: failed,
+    );
+  }
 
   /// 识别这台设备（发现服务 → 手动/指纹 → 绑通道）
   Future<void> identify(

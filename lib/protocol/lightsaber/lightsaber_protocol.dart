@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:peacock/controller/ble/ble_exception.dart';
 import 'package:peacock/protocol/ble_protocol.dart';
+import 'package:peacock/protocol/color_device.dart';
 import 'package:peacock/protocol/lightsaber/lightsaber_frame.dart';
 import 'package:peacock/utils/ble_log.dart';
 
@@ -16,7 +17,7 @@ import 'package:peacock/utils/ble_log.dart';
 /// notify    4fafc201-758c-…   接收
 /// writeWNR  4fafc201-758d-…   无响应：实时亮度帧
 /// ```
-class LightsaberProtocol extends BleProtocol {
+class LightsaberProtocol extends BleProtocol implements ColorDevice {
   LightsaberProtocol(super.device);
 
   static const String protocolId = 'lightsaber_v1';
@@ -109,6 +110,14 @@ class LightsaberProtocol extends BleProtocol {
       LightsaberFrame.color(color, main: main, onTime: onTime, offTime: offTime),
     );
   }
+
+  /// [ColorDevice]：把某个成员的颜色打到主灯上
+  @override
+  Future<void> applyColor(Color color) => setColor(color);
+
+  /// [ColorDevice]：置黑（关灯）
+  @override
+  Future<void> clear() => setColor(Colors.black);
 
   /// 多色闪烁；时间为 0 时退化为单色帧（与源项目一致）
   Future<void> setColors(

@@ -48,7 +48,8 @@ class HomeView extends StatelessWidget {
                       return _QueueItem(
                         member: members[index],
                         isCurrent: index == current,
-                        onTap: () => person.jumpTo(index),
+                        onTap: () =>
+                            _selectMember(person, index, members[index]),
                         onLongPress: () => _remove(person, members[index]),
                       );
                     },
@@ -79,6 +80,18 @@ class HomeView extends StatelessWidget {
         ],
       );
     });
+  }
+
+  Future<void> _selectMember(
+    PersonController person,
+    int index,
+    Member member,
+  ) async {
+    person.jumpTo(index);
+    final error = await ProtocolRuntime.to.applyColorToCurrent(member.color);
+    if (error != null) {
+      floatingTip(error, level: FloatingTipLevel.warning);
+    }
   }
 
   void _remove(PersonController person, Member member) {
