@@ -1,32 +1,19 @@
 import 'package:flutter/material.dart';
 
-/// 光剑协议的帧构造（纯函数、无 IO，方便单测）。
-///
-/// 控制帧（8 字节头 + 可选载荷，无校验）：
-/// ```
-/// A0 | opHi opLo | p1 p2 p3 p4 | len | payload...
-/// ```
-///
-/// 实时帧（带 CRC）：
-/// ```
-/// 55 AA 10 00 03 | R G B | crcLo crcHi
-/// ```
 class LightsaberFrame {
   static const int header = 0xA0;
   static const int realtimeHeader = 0x55;
   static const int realtimeType = 0xAA;
 
-  // 操作码（移植自 ll_controller_2 的 writeColor 分支）
-  static const int opColorSlave = 0x0000; // 非主灯，单色，不带时间
-  static const int opColorSlaveTimed = 0x0001; // 非主灯，单色，带时间
-  static const int opColorSlaveMulti = 0x0002; // 非主灯，多色，带时间
-  static const int opColorMain = 0x0003; // 主灯，单色，不带时间
-  static const int opColorMainTimed = 0x0004; // 主灯，单色，带时间
-  static const int opColorMainMulti = 0x0005; // 主灯，多色，带时间
+  static const int opColorSlave = 0x0000;
+  static const int opColorSlaveTimed = 0x0001;
+  static const int opColorSlaveMulti = 0x0002;
+  static const int opColorMain = 0x0003;
+  static const int opColorMainTimed = 0x0004;
+  static const int opColorMainMulti = 0x0005;
   static const int opCalibrateSlave = 0x0100;
   static const int opCalibrateMain = 0x0101;
 
-  /// `A0 | op | p1..p4 | len | payload`
   static List<int> assemble({
     required int operateCode,
     int p1 = 0x00,
@@ -151,10 +138,11 @@ class LightsaberFrame {
     (color.b * 255.0).round().clamp(0, 255),
   ];
 
-  static List<int> u16(int value) => <int>[
-    (value >> 8) & 0xFF,
-    value & 0xFF,
-  ];
+  static List<int> u16(int value) => <int>[(value >> 8) & 0xFF, value & 0xFF];
+
+  /// 十六进制文本，调试用
+  static String hex(List<int> bytes) =>
+      bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join(' ').toUpperCase();
 
   static bool isBlack(Color color) {
     final rgb = rgbOf(color);

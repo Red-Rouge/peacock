@@ -203,9 +203,6 @@ class ProtocolRuntime extends GetxController {
     _log(value ? '已切换为：所有设备同步' : '已切换为：只控制当前设备');
   }
 
-  /// 当前控制设备能否设颜色
-  bool get currentCanSetColor => currentProtocol is ColorDevice;
-
   /// 按当前模式发色：单设备 → [applyColorToCurrent]，同步 → [applyColorToAll]
   Future<String?> applyColorByMode(Color color) {
     return broadcastColor.value
@@ -215,8 +212,8 @@ class ProtocolRuntime extends GetxController {
 
   /// 把颜色发给「当前控制设备」。
   ///
-  /// 返回 null 表示已发出；返回字符串是给用户看的原因
-  /// （没设备 / 没识别出类型 / 该类型不支持颜色 / 发送失败）。
+  /// 返回 null 表示已发出（或该设备当前不接受单色，静默跳过）；
+  /// 返回字符串是给用户看的原因。
   Future<String?> applyColorToCurrent(Color color) async {
     final device = currentDevice;
     if (device == null || !device.isConnected) {
@@ -232,6 +229,9 @@ class ProtocolRuntime extends GetxController {
     if (protocol is! ColorDevice) {
       return '「${state.name ?? device.deviceName}」不支持设置颜色';
     }
+    if (!protocol.acceptsSingleColor) {
+      return null;
+    }
 
     try {
       await protocol.applyColor(color);
@@ -245,7 +245,8 @@ class ProtocolRuntime extends GetxController {
     }
   }
 
-  /// 把颜色发给所有支持颜色的设备；返回给界面看的结果摘要
+  /// 把颜色发给所有支持颜色的设备；返回给界面看的结果摘要。
+  /// 每台设备各自判断是否接受单色（光剑多色模式下会被跳过，其它设备照常）。
   Future<String?> applyColorToAll(Color color) async {
     var available = 0;
     var succeeded = 0;
@@ -254,6 +255,7 @@ class ProtocolRuntime extends GetxController {
     for (final device in _blue.connectedDevices) {
       final protocol = protocolOf(device);
       if (protocol is! ColorDevice) continue;
+      if (!protocol.acceptsSingleColor) continue;
       available++;
       try {
         await protocol.applyColor(color);

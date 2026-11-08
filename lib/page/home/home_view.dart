@@ -36,8 +36,7 @@ class HomeView extends StatelessWidget {
 
       final runtime = ProtocolRuntime.to;
       final headerDevice =
-          runtime.currentDevice ??
-          (connected.isEmpty ? null : connected.first);
+          runtime.currentDevice ?? (connected.isEmpty ? null : connected.first);
 
       return LayoutBuilder(
         builder: (context, constraints) {
@@ -179,6 +178,7 @@ class HomeView extends StatelessWidget {
     Member member,
   ) async {
     person.jumpTo(index);
+
     final error = await ProtocolRuntime.to.applyColorByMode(member.color);
     if (error != null) {
       floatingTip(error, level: FloatingTipLevel.warning);
@@ -292,10 +292,7 @@ class _DeviceHeader extends StatelessWidget {
               borderRadius: BorderRadius.circular(6),
               onTap: () => _pickProtocolFor(context, device),
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 6,
-                  vertical: 8,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -345,11 +342,7 @@ class _DevicePanel extends StatelessWidget {
               spacing: 24,
               runSpacing: 10,
               children: [
-                _info(
-                  theme,
-                  '状态',
-                  device.isConnected ? '已连接' : '未连接',
-                ),
+                _info(theme, '状态', device.isConnected ? '已连接' : '未连接'),
                 _info(theme, '信号', '${device.rssi.value} dBm'),
                 _info(theme, 'MTU', '${device.mtu.value}B'),
                 _info(theme, '已发', _formatBytes(device.sentBytes.value)),
@@ -362,9 +355,7 @@ class _DevicePanel extends StatelessWidget {
                 state.message!,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: Colors.red,
-                ),
+                style: theme.textTheme.labelSmall?.copyWith(color: Colors.red),
               ),
             ],
           ],

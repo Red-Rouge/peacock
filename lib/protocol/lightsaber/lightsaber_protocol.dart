@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:peacock/controller/ble/ble_exception.dart';
 import 'package:peacock/protocol/ble_protocol.dart';
 import 'package:peacock/protocol/color_device.dart';
+import 'package:peacock/protocol/lightsaber/lightsaber_console_controller.dart';
 import 'package:peacock/protocol/lightsaber/lightsaber_frame.dart';
 import 'package:peacock/protocol/lightsaber/lightsaber_panel.dart';
 import 'package:peacock/utils/ble_log.dart';
@@ -110,23 +112,70 @@ class LightsaberProtocol extends BleProtocol implements ColorDevice {
     int onTime = 0,
     int offTime = 0,
   }) {
-    return device.send(
-      LightsaberFrame.color(
-        color,
-        main: main,
-        onTime: onTime,
-        offTime: offTime,
-      ),
+    final frame = LightsaberFrame.color(
+      color,
+      main: main,
+      onTime: onTime,
+      offTime: offTime,
     );
+    _log(
+      '发送 单色 main=$main on=$onTime off=$offTime: ${LightsaberFrame.hex(frame)}',
+    );
+    return device.send(frame);
   }
 
-  /// [ColorDevice]：把某个成员的颜色打到主灯上
-  @override
-  Future<void> applyColor(Color color) => setColor(color);
+  /// 控制台（主灯 / 预览灯等）状态，按设备缓存
+  LightsaberConsoleController get console =>
+      LightsaberConsoleController.of(device.device.remoteId.str);
 
-  /// [ColorDevice]：置黑（关灯）
+  /// [ColorDevice]：只有「多色 + 闪烁/呼吸」才拒绝点头像的单色指令。
+  /// 多色 + 常亮其实等价于单色（帧会退化成第一色），所以照常接受。
   @override
-  Future<void> clear() => setColor(Colors.black);
+  bool get acceptsSingleColor {
+    final console = this.console;
+    if (console.colorMode.value == LightsaberColorMode.single) return true;
+    return console.effect.value == LightsaberEffect.steady;
+  }
+
+  /// [ColorDevice]：点头像时按控制台的「主灯/预览灯 + 灯效 + 亮度」发送。
+  /// 闪烁要带上时间参数，呼吸要开渐变，否则会把当前效果覆盖成常亮。
+  @override
+  Future<void> applyColor(Color color) {
+    final c = console;
+    final dimmed = LightsaberFrame.dim(color, c.brightness.value);
+    final main = c.mainLight.value;
+
+    switch (c.effect.value) {
+      case LightsaberEffect.steady:
+        stopGradient();
+        return setColor(dimmed, main: main);
+
+      case LightsaberEffect.flash:
+        stopGradient();
+        return setColor(
+          dimmed,
+          main: main,
+          onTime: c.onTime.value,
+          offTime: c.offTime.value,
+        );
+
+      case LightsaberEffect.breath:
+        breathe(
+          <Color>[dimmed],
+          main: main,
+          periodMs: c.breathPeriod.value,
+          curve: c.breathCurve.value,
+        );
+        return Future<void>.value();
+    }
+  }
+
+  /// [ColorDevice]：置黑（同样按当前选择的那盏灯）
+  @override
+  Future<void> clear() {
+    stopGradient();
+    return setColor(Colors.black, main: console.mainLight.value);
+  }
 
   /// 多色闪烁；时间为 0 时退化为单色帧（与源项目一致）
   Future<void> setColors(
@@ -141,14 +190,17 @@ class LightsaberProtocol extends BleProtocol implements ColorDevice {
     if (onTime == 0 || offTime == 0) {
       return setColor(colors.first, main: main);
     }
-    return device.send(
-      LightsaberFrame.multiColor(
-        colors,
-        main: main,
-        onTime: onTime,
-        offTime: offTime,
-      ),
+    final frame = LightsaberFrame.multiColor(
+      colors,
+      main: main,
+      onTime: onTime,
+      offTime: offTime,
     );
+    _log(
+      '发送 多色 ${colors.length} 色 main=$main on=$onTime off=$offTime: '
+      '${LightsaberFrame.hex(frame)}',
+    );
+    return device.send(frame);
   }
 
   /// 校准（gamma / ratio / offset）
@@ -181,35 +233,118 @@ class LightsaberProtocol extends BleProtocol implements ColorDevice {
     return device.sendFast(LightsaberFrame.realtime(color, brightness));
   }
 
-  // ------------- 渐变（源项目没有硬件渐变指令，靠定时器逐帧发变暗的单色帧） -------------
-  static const List<double> _gradientSteps = <double>[
-    0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, //
-    0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2,
-  ];
+  // ------------- 呼吸（设备没有硬件渐变，靠高频逐帧发变暗的单色帧） -------------
 
   Timer? _gradientTimer;
 
   bool get isGradating => _gradientTimer != null;
 
+  /// 呼吸效果：余弦曲线 + gamma 校正 + 无响应写入（约 25~30fps）。
+  ///
+  /// 单色直接调用；多色用 [breathe] 传颜色列表。
   void startGradient(
     Color color, {
     bool main = true,
-    Duration period = const Duration(milliseconds: 200),
+    int periodMs = 2000,
+    double minBrightness = 0.12,
+  }) {
+    breathe(
+      <Color>[color],
+      main: main,
+      periodMs: periodMs,
+      minBrightness: minBrightness,
+    );
+  }
+
+  /// 多色呼吸：每个颜色各走一遍完整的呼吸斜坡，然后轮到下一个。
+  ///
+  /// 设备不支持「一帧多色 + 亮度」，所以只能逐色渐变（与 ll_controller_2 一致）。
+  void breathe(
+    List<Color> colors, {
+    bool main = true,
+    int periodMs = 2000,
+    double minBrightness = 0.12,
+    LightsaberBreathCurve curve = LightsaberBreathCurve.smooth,
   }) {
     stopGradient();
+    if (colors.isEmpty) return;
+
+    final period = periodMs.clamp(300, 20000);
+    final steps = (period / 40).round().clamp(8, 500);
+    final stepMs = (period / steps).round().clamp(20, 250);
+    final floor = minBrightness.clamp(0.0, 0.9);
+    final bases = colors.map(LightsaberFrame.rgbOf).toList();
+
+    var colorIndex = 0;
     var index = 0;
-    _gradientTimer = Timer.periodic(period, (_) async {
+    var last = const <int>[];
+
+    _gradientTimer = Timer.periodic(Duration(milliseconds: stepMs), (_) {
       try {
-        await setColor(
-          LightsaberFrame.dim(color, _gradientSteps[index]),
+        final base = bases[colorIndex];
+        final wave = _waveOf(curve, index / steps);
+        final level = floor + (1 - floor) * math.pow(wave, 1 / 2.2);
+
+        index++;
+        if (index >= steps) {
+          index = 0;
+          colorIndex = (colorIndex + 1) % bases.length;
+        }
+
+        final rgb = <int>[
+          (base[0] * level).round().clamp(0, 255),
+          (base[1] * level).round().clamp(0, 255),
+          (base[2] * level).round().clamp(0, 255),
+        ];
+        if (last.length == 3 &&
+            rgb[0] == last[0] &&
+            rgb[1] == last[1] &&
+            rgb[2] == last[2]) {
+          return;
+        }
+        last = rgb;
+
+        final frame = LightsaberFrame.color(
+          Color.fromARGB(255, rgb[0], rgb[1], rgb[2]),
           main: main,
         );
-        index = (index + 1) % _gradientSteps.length;
+        device.sendFast(frame).catchError((Object e) {
+          stopGradient();
+          onError?.call(e);
+        });
       } catch (e) {
         stopGradient();
         onError?.call(e);
       }
     });
+  }
+
+  /// 不同呼吸曲线的波形函数，输入相位 0~1，输出 0~1
+  static double _waveOf(LightsaberBreathCurve curve, double phase) {
+    final p = phase.clamp(0.0, 1.0);
+    switch (curve) {
+      case LightsaberBreathCurve.smooth:
+        return 0.5 - 0.5 * math.cos(2 * math.pi * p);
+
+      case LightsaberBreathCurve.heartbeat:
+        // 快起慢落：前 12% 冲到顶，然后平方衰减
+        if (p < 0.12) return p / 0.12;
+        final t = (p - 0.12) / 0.88;
+        return math.pow(1 - t, 2.0).toDouble();
+
+      case LightsaberBreathCurve.pulse:
+        // 窄脉冲：中间一个尖峰，两侧迅速回落
+        return math.pow(math.sin(math.pi * p), 6).toDouble();
+
+      case LightsaberBreathCurve.step:
+        // 阶梯：把平滑曲线量化成 5 档，硬切换
+        final smooth = 0.5 - 0.5 * math.cos(2 * math.pi * p);
+        return (smooth * 4).round() / 4;
+
+      case LightsaberBreathCurve.doublePeak:
+        // 双峰：一个周期内呼吸两次
+        return 0.5 - 0.5 * math.cos(4 * math.pi * p);
+    }
   }
 
   void stopGradient() {

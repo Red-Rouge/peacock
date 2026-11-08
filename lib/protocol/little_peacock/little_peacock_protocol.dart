@@ -28,6 +28,9 @@ class LittlePeacockProtocol extends BleProtocol implements ColorDevice {
   Widget? buildPanel(BuildContext context) =>
       LittlePeacockPanel(device: device);
 
+  @override
+  bool get acceptsSingleColor => true;
+
   /// 设备应答帧
   final StreamController<List<int>> _responses =
       StreamController<List<int>>.broadcast();

@@ -15,4 +15,6 @@ abstract class ColorDevice extends BleProtocol {
 
   /// 置黑 / 关闭
   Future<void> clear();
+
+  bool get acceptsSingleColor => true;
 }
