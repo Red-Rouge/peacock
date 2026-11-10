@@ -6,6 +6,7 @@ import 'package:peacock/controller/person/person_controller.dart';
 import 'package:peacock/dialog/dialog.dart';
 import 'package:peacock/page/home/home_view.dart';
 import 'package:peacock/page/theme/theme_page.dart';
+import 'package:peacock/page/web/web_page.dart';
 import 'package:peacock/protocol/protocol_runtime.dart';
 import 'package:peacock/utils/floating_tip.dart';
 import 'package:peacock/widget/backanimation.dart';
@@ -14,10 +15,10 @@ class HomePage extends StatelessWidget {
   HomePage({super.key});
 
   final NavController navController = Get.put(NavController());
-  final PageController pageController = PageController();
 
   final List<Map<String, dynamic>> pageItems = [
     {'icon': Icons.home, 'name': '主界面', 'target': const HomeView()},
+    {'icon': Icons.public, 'name': 'llcall', 'target': const WebPage()},
     {'icon': Icons.color_lens, 'name': '主题', 'target': const ThemePage()},
   ];
 
@@ -136,9 +137,8 @@ class HomePage extends StatelessWidget {
                         const SizedBox(),
                   ),
                 ),
-          child: PageView(
-            controller: pageController,
-            onPageChanged: (index) => navController.changePage(index),
+          child: IndexedStack(
+            index: navController.currentIndex,
             children: pageItems
                 .map((item) => item['target'] as Widget)
                 .toList(),
@@ -152,7 +152,6 @@ class HomePage extends StatelessWidget {
           selectedItemColor: Theme.of(context).primaryColor,
           onTap: (index) {
             navController.changePage(index);
-            pageController.jumpToPage(index);
           },
           items: pageItems.map((item) {
             return BottomNavigationBarItem(

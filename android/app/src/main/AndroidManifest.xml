@@ -12,6 +12,9 @@
     <!-- 定位权限：仅 Android 11 及以下扫描 BLE 需要 -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />
 
+    <!-- 网页视图需要联网 -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:label="peacock"
         android:name="${applicationName}"
