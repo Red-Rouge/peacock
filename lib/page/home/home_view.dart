@@ -101,8 +101,10 @@ class HomeView extends StatelessWidget {
                           return _QueueItem(
                             member: members[index],
                             isCurrent: index == current,
-                            onTap: () =>
-                                _selectMember(person, index, members[index]),
+                            onTap: () {
+                              person.jumpTo(index);
+                              sendMemberColor(members[index].color);
+                            },
                             onLongPress: () => _remove(person, members[index]),
                           );
                         },
@@ -172,19 +174,6 @@ class HomeView extends StatelessWidget {
     return protocol?.buildPanel(context) ?? _DevicePanel(device: device);
   }
 
-  Future<void> _selectMember(
-    PersonController person,
-    int index,
-    Member member,
-  ) async {
-    person.jumpTo(index);
-
-    final error = await ProtocolRuntime.to.applyColorByMode(member.color);
-    if (error != null) {
-      floatingTip(error, level: FloatingTipLevel.warning);
-    }
-  }
-
   void _remove(PersonController person, Member member) {
     try {
       person.removeMember(member);
@@ -192,6 +181,14 @@ class HomeView extends StatelessWidget {
     } on PersonException catch (e) {
       floatingTip(e.friendly, level: FloatingTipLevel.error);
     }
+  }
+}
+
+/// 发应援色（主界面点头像、网页 cue 共用）
+Future<void> sendMemberColor(Color color) async {
+  final error = await ProtocolRuntime.to.applyColorByMode(color);
+  if (error != null) {
+    floatingTip(error, level: FloatingTipLevel.warning);
   }
 }
 

@@ -21,7 +21,10 @@ class HomePage extends StatelessWidget {
     {
       'icon': Icons.public,
       'name': 'llcall',
-      'target': WebPage(isActive: () => navController.currentIndex == 1),
+      'target': WebPage(
+        isActive: () => navController.currentIndex == 1,
+        onPen: sendMemberColor,
+      ),
     },
     {'icon': Icons.color_lens, 'name': '主题', 'target': const ThemePage()},
   ];
