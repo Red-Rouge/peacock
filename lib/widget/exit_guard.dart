@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:peacock/page/web/web_back.dart';
 import 'package:peacock/utils/floating_tip.dart';
 
 /// 连续两次返回（右滑 / 返回键）才退出应用。
@@ -53,8 +54,18 @@ class _ExitGuardState extends State<ExitGuard> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     return PopScope(
       canPop: false,
-      onPopInvokedWithResult: (didPop, result) {
+      onPopInvokedWithResult: (didPop, result) async {
         if (didPop) return;
+
+        // 先让网页页处理：能后退就后退，退不了就切回主界面
+        final handler = WebBackHandlerRegistry.handler;
+        if (handler != null) {
+          try {
+            if (await handler()) return;
+          } catch (_) {
+            // 网页侧异常时继续走退出逻辑
+          }
+        }
 
         final now = DateTime.now();
         final last = _lastBack;

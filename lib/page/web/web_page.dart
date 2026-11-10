@@ -1,15 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:get/get.dart';
+import 'package:peacock/controller/navigation/navigation.dart';
+import 'package:peacock/page/web/web_back.dart';
 
 class WebPage extends StatefulWidget {
   const WebPage({
     super.key,
     this.url = 'https://llcall.live/',
     this.title = 'llcall',
+    this.isActive,
   });
 
   final String url;
   final String title;
+
+  /// 当前是否显示在前台（IndexedStack 里所有页面都活着，需要靠它判断）
+  final bool Function()? isActive;
 
   @override
   State<WebPage> createState() => _WebPageState();
@@ -23,6 +30,41 @@ class _WebPageState extends State<WebPage>
 
   @override
   bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    WebBackHandlerRegistry.handler = _handleBack;
+  }
+
+  @override
+  void dispose() {
+    if (WebBackHandlerRegistry.handler == _handleBack) {
+      WebBackHandlerRegistry.handler = null;
+    }
+    super.dispose();
+  }
+
+  /// 网页页的返回处理：
+  /// 1. 不在前台 → 不拦截，交给外层
+  /// 2. 网页能后退 → 网页后退
+  /// 3. 后退不了 → 切回主界面（而不是退出 App）
+  Future<bool> _handleBack() async {
+    final active = widget.isActive;
+    if (active != null && !active()) return false;
+
+    final controller = _controller;
+    if (controller != null && await controller.canGoBack()) {
+      await controller.goBack();
+      return true;
+    }
+
+    if (active != null) {
+      Get.find<NavController>().changePage(0);
+      return true;
+    }
+    return false;
+  }
 
   Future<void> _reload() async {
     setState(() {

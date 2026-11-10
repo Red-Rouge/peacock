@@ -16,9 +16,13 @@ class HomePage extends StatelessWidget {
 
   final NavController navController = Get.put(NavController());
 
-  final List<Map<String, dynamic>> pageItems = [
+  late final List<Map<String, dynamic>> pageItems = [
     {'icon': Icons.home, 'name': '主界面', 'target': const HomeView()},
-    {'icon': Icons.public, 'name': 'llcall', 'target': const WebPage()},
+    {
+      'icon': Icons.public,
+      'name': 'llcall',
+      'target': WebPage(isActive: () => navController.currentIndex == 1),
+    },
     {'icon': Icons.color_lens, 'name': '主题', 'target': const ThemePage()},
   ];
 
