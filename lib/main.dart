@@ -13,6 +13,7 @@ import 'package:peacock/page/main_page.dart';
 import 'package:peacock/protocol/protocol_binding_store.dart';
 import 'package:peacock/protocol/protocol_runtime.dart';
 import 'package:peacock/utils/floating_tip.dart';
+import 'package:peacock/widget/exit_guard.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -47,7 +48,7 @@ class MyApp extends StatelessWidget {
       () => GetMaterialApp(
         navigatorKey: navigatorKey,
         theme: themeController.currentTheme.data,
-        home: const Page(),
+        home: const ExitGuard(child: Page()),
       ),
     );
   }
