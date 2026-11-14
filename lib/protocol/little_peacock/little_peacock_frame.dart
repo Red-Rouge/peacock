@@ -62,6 +62,62 @@ class LittlePeacockFrame {
 
   static List<int> powerOff() => build(cmdPowerOff, const <int>[0x00]);
 
+  /// 分组色块（纵向 7 色一组 / 横向 12 色一组），不足补黑
+  static List<int> groupedColor(
+    List<Color> colors, {
+    required int group,
+    required int command,
+    int onTimeMs = 1000,
+    int offTimeMs = 1000,
+  }) {
+    final padded = <Color>[...colors];
+    final pad = (group - padded.length % group) % group;
+    padded.addAll(List<Color>.filled(pad, Colors.black));
+
+    final on = (onTimeMs / 10).floor().clamp(0, 255);
+    final off = (offTimeMs / 10).floor().clamp(0, 255);
+
+    final data = <int>[padded.length ~/ group];
+    for (var i = 0; i < padded.length; i += group) {
+      for (final color in padded.sublist(i, i + group)) {
+        data.addAll(rgb(color));
+      }
+      data
+        ..add(on)
+        ..add(off);
+    }
+    return build(command, data);
+  }
+
+  static List<int> verticalColor(
+    List<Color> colors, {
+    int onTimeMs = 1000,
+    int offTimeMs = 1000,
+  }) => groupedColor(
+    colors,
+    group: 7,
+    command: cmdVerticalColor,
+    onTimeMs: onTimeMs,
+    offTimeMs: offTimeMs,
+  );
+
+  static List<int> horizontalColor(
+    List<Color> colors, {
+    int onTimeMs = 1000,
+    int offTimeMs = 1000,
+  }) => groupedColor(
+    colors,
+    group: 12,
+    command: cmdHorizontalColor,
+    onTimeMs: onTimeMs,
+    offTimeMs: offTimeMs,
+  );
+
+  static List<int> saveEffect(int index) =>
+      build(cmdSaveEffect, <int>[index.clamp(0, 8)]);
+
+  static List<int> saveBrightness() => build(cmdSaveBrightness, const <int>[0x00]);
+
   static List<int> query(int code) => build(code, const <int>[0x00]);
 
   // ---------------- 解析 ----------------

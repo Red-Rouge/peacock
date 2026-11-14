@@ -208,15 +208,69 @@ class LittlePeacockProtocol extends BleProtocol implements ColorDevice {
 
   Future<void> powerOff() => sendCommand(LittlePeacockFrame.powerOff());
 
+  /// 纵向色块（7 色一组，不足补黑）
+  Future<void> setVerticalColors(
+    List<Color> colors, {
+    int onTimeMs = 1000,
+    int offTimeMs = 1000,
+  }) {
+    if (colors.isEmpty) {
+      throw const BleException(BleErrorCode.emptyPayload, '颜色列表为空');
+    }
+    return sendCommand(
+      LittlePeacockFrame.verticalColor(
+        colors,
+        onTimeMs: onTimeMs,
+        offTimeMs: offTimeMs,
+      ),
+    );
+  }
+
+  /// 横向色块（12 色一组，不足补黑）
+  Future<void> setHorizontalColors(
+    List<Color> colors, {
+    int onTimeMs = 1000,
+    int offTimeMs = 1000,
+  }) {
+    if (colors.isEmpty) {
+      throw const BleException(BleErrorCode.emptyPayload, '颜色列表为空');
+    }
+    return sendCommand(
+      LittlePeacockFrame.horizontalColor(
+        colors,
+        onTimeMs: onTimeMs,
+        offTimeMs: offTimeMs,
+      ),
+    );
+  }
+
+  /// 保存当前光效到第 index 档（0~8）
+  Future<void> saveEffect(int index) =>
+      sendCommand(LittlePeacockFrame.saveEffect(index));
+
   Future<List<int>?> queryBattery() => sendCommand(
     LittlePeacockFrame.query(LittlePeacockFrame.queryBattery),
     expectReply: true,
   );
 
+  /// 电池电压（毫伏），失败返回 null
+  Future<int?> readBatteryMillivolts() async {
+    final data = await queryBattery();
+    if (data == null || data.length < 2) return null;
+    return (data[1] << 8) | data[0];
+  }
+
   Future<List<int>?> queryChargeStatus() => sendCommand(
     LittlePeacockFrame.query(LittlePeacockFrame.queryCharge),
     expectReply: true,
   );
+
+  /// 充电状态原始值，失败返回 null
+  Future<int?> readChargeStatus() async {
+    final data = await queryChargeStatus();
+    if (data == null || data.isEmpty) return null;
+    return data[0];
+  }
 
   Future<List<int>?> querySystemStatus() => sendCommand(
     LittlePeacockFrame.query(LittlePeacockFrame.queryStatus),

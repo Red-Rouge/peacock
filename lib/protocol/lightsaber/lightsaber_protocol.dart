@@ -11,7 +11,7 @@ import 'package:peacock/protocol/lightsaber/lightsaber_frame.dart';
 import 'package:peacock/protocol/lightsaber/lightsaber_panel.dart';
 import 'package:peacock/utils/ble_log.dart';
 
-/// 光剑协议（移植自 ll_controller_2 的 LED 控制器协议）。
+/// 光剑协议。
 ///
 /// 通道：
 /// ```
