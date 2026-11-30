@@ -251,11 +251,9 @@ class _LittlePeacockPanelState extends State<LittlePeacockPanel> {
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               TextButton.icon(
-                onPressed: () => _run((p) async {
-                  await p.saveEffect(0);
-                }, '已保存到第 0 档'),
-                icon: const Icon(Icons.save_outlined, size: 18),
-                label: const Text('保存光效'),
+                onPressed: () => _run((p) => p.clear(), '已关灯'),
+                icon: const Icon(Icons.lightbulb_outline, size: 18),
+                label: const Text('关灯'),
               ),
               const SizedBox(width: 8),
               TextButton.icon(
