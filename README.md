@@ -1,6 +1,6 @@
 # peacock
 
-用于多设备光海的应用
+用于多设备光害的应用
 
 ## Getting Started
 

@@ -3,6 +3,7 @@ import 'package:peacock/protocol/ble_protocol.dart';
 import 'package:peacock/protocol/esp32_echo/esp32_echo_protocol.dart';
 import 'package:peacock/protocol/lightsaber/lightsaber_protocol.dart';
 import 'package:peacock/protocol/little_peacock/little_peacock_protocol.dart';
+import 'package:peacock/protocol/rgb_peacock/rgb_peacock_protocol.dart';
 
 /// 协议注册表：登记每类设备的「指纹」与工厂。
 ///
@@ -43,6 +44,12 @@ class ProtocolRegistry {
       name: '小孔雀',
       matches: LittlePeacockProtocol.matchesServices,
       create: LittlePeacockProtocol.new,
+    ),
+    ProtocolEntry(
+      id: RgbPeacockProtocol.protocolId,
+      name: 'RGB孔雀',
+      matches: RgbPeacockProtocol.matchesServices,
+      create: RgbPeacockProtocol.new,
     ),
   ];
 
