@@ -37,6 +37,7 @@ class ProtocolEntry {
     required this.name,
     required this.matches,
     required this.create,
+    this.validateManual = true,
   });
 
   final String id;
@@ -46,4 +47,8 @@ class ProtocolEntry {
 
   final bool Function(List<BluetoothService> services) matches;
   final BleProtocolFactory create;
+
+  /// 手动指定时是否也要通过 [matches] 指纹校验。
+  /// 通用测试类协议可以设为 false，任何设备都能手动挂上去。
+  final bool validateManual;
 }

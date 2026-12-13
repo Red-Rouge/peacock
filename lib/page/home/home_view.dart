@@ -4,6 +4,8 @@ import 'package:peacock/controller/ble/bluetooth_device.dart';
 import 'package:peacock/controller/ble/bluetooth_scan.dart';
 import 'package:peacock/controller/person/person_controller.dart';
 import 'package:peacock/data/person.dart';
+import 'package:peacock/protocol/esp32_echo/esp32_echo_protocol.dart';
+import 'package:peacock/protocol/esp32_echo/esp32_echo_test_page.dart';
 import 'package:peacock/protocol/protocol_binding_store.dart';
 import 'package:peacock/protocol/protocol_registry.dart';
 import 'package:peacock/protocol/protocol_runtime.dart';
@@ -169,9 +171,11 @@ class HomeView extends StatelessWidget {
   static Widget _panelFor(DeviceController device, BuildContext context) {
     final runtime = ProtocolRuntime.to;
     final state = runtime.stateOf(device);
-    if (!state.isBound) return _DevicePanel(device: device);
-    final protocol = runtime.protocolOf(device);
-    return protocol?.buildPanel(context) ?? _DevicePanel(device: device);
+    final protocol = state.isBound ? runtime.protocolOf(device) : null;
+    final panel = protocol?.buildPanel(context);
+    if (panel != null) return panel;
+    if (protocol is Esp32EchoProtocol) return _Esp32Panel(device: device);
+    return _DevicePanel(device: device);
   }
 
   void _remove(PersonController person, Member member) {
@@ -314,6 +318,36 @@ class _DeviceHeader extends StatelessWidget {
         ),
       );
     });
+  }
+}
+
+class _Esp32Panel extends StatelessWidget {
+  const _Esp32Panel({required this.device});
+
+  final DeviceController device;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Expanded(child: _DevicePanel(device: device)),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+          child: SizedBox(
+            width: double.infinity,
+            child: FilledButton.tonalIcon(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => Esp32EchoTestPage(device: device),
+                ),
+              ),
+              icon: const Icon(Icons.science_outlined, size: 18),
+              label: const Text('前往测试界面'),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }
 

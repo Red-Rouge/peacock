@@ -43,6 +43,11 @@ class Esp32EchoProtocol extends BleProtocol {
 
   List<int> get lastFrame => _lastFrame;
 
+  /// 发现的服务表，留给测试界面手动选择特征值用
+  List<BluetoothService> _services = const <BluetoothService>[];
+
+  List<BluetoothService> get services => _services;
+
   // ---------------- 绑定 ----------------
 
   /// 指纹：只认服务 UUID，不依赖设备名
@@ -52,68 +57,12 @@ class Esp32EchoProtocol extends BleProtocol {
   @override
   Future<void> bootstrap({List<BluetoothService>? services}) async {
     final list = services ?? await device.device.discoverServices();
+    _services = list;
 
-    final chars = <BluetoothCharacteristic>[];
     for (final service in list) {
-      if (_is16(service.serviceUuid, serviceUuid)) {
-        chars.addAll(service.characteristics);
-      }
+      _log('服务 ${service.serviceUuid.str}: ${_summary(service.characteristics)}');
     }
-
-    if (chars.isEmpty) {
-      throw BleException(
-        BleErrorCode.channelNotReady,
-        '没有找到服务 $serviceUuid，现有: '
-        '${list.map((s) => s.serviceUuid.str).join(' | ')}',
-      );
-    }
-
-    _log('特征: ${_summary(chars)}');
-
-    BluetoothCharacteristic? find(
-      String shortUuid,
-      bool Function(BluetoothCharacteristic c) test,
-    ) {
-      for (final c in chars) {
-        if (_is16(c.characteristicUuid, shortUuid) && test(c)) return c;
-      }
-      return null;
-    }
-
-    BluetoothCharacteristic? any(bool Function(BluetoothCharacteristic c) test) {
-      for (final c in chars) {
-        if (test(c)) return c;
-      }
-      return null;
-    }
-
-    bool writable(BluetoothCharacteristic c) =>
-        c.properties.write || c.properties.writeWithoutResponse;
-    bool notifyable(BluetoothCharacteristic c) =>
-        c.properties.notify || c.properties.indicate;
-
-    // 先按约定 UUID 找；固件属性有变化时退化为「该服务内任意可写/可通知特征」
-    final write = find(writeUuid, writable) ?? any(writable);
-    final notify = find(notifyUuid, notifyable) ?? any(notifyable);
-
-    if (write == null) {
-      throw BleException(
-        BleErrorCode.channelNotReady,
-        '未找到可写特征，现有: ${_summary(chars)}',
-      );
-    }
-    if (notify == null) {
-      throw BleException(
-        BleErrorCode.channelNotReady,
-        '未找到可通知特征，现有: ${_summary(chars)}',
-      );
-    }
-
-    await device.attachChannels(write: write, notify: notify, remember: true);
-    _log(
-      '通道已绑定: 写=${write.characteristicUuid.str} '
-      '通知=${notify.characteristicUuid.str}',
-    );
+    _log('跳过特征值绑定（在测试界面手动选择）');
   }
 
   /// 16 位 UUID 比较：FBP 的 str128 会补成 0000xxxx-0000-1000-…

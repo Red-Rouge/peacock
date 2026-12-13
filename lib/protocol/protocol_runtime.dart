@@ -437,8 +437,8 @@ class ProtocolRuntime extends GetxController {
       return;
     }
 
-    // 3. 手动指定的，必须和真实特征对得上
-    if (manualId != null && !entry.matches(list)) {
+    // 3. 手动指定的，默认必须和真实特征对得上（通用测试协议可跳过）
+    if (manualId != null && entry.validateManual && !entry.matches(list)) {
       _detachProtocol(device);
       states[id] = ProtocolState(
         status: ProtocolStatus.mismatch,
@@ -511,7 +511,7 @@ class ProtocolRuntime extends GetxController {
     } catch (e) {
       return '读取服务列表失败：$e';
     }
-    if (!entry.matches(list)) {
+    if (entry.validateManual && !entry.matches(list)) {
       return '指定失败：这台设备没有「${entry.name}」的特征(服务 UUID 不匹配)';
     }
 

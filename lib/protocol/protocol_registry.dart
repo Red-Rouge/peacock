@@ -38,6 +38,7 @@ class ProtocolRegistry {
       name: 'ESP32 测试设备',
       matches: Esp32EchoProtocol.matchesServices,
       create: Esp32EchoProtocol.new,
+      validateManual: false,
     ),
     ProtocolEntry(
       id: LittlePeacockProtocol.protocolId,
