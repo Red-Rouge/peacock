@@ -226,6 +226,24 @@ class LittlePeacockProtocol extends BleProtocol implements ColorDevice {
     );
   }
 
+  /// 多帧纵向色块（用于纵向动画）
+  Future<void> setVerticalFrames(
+    List<List<Color>> frames, {
+    int onTimeMs = 1000,
+    int offTimeMs = 1000,
+  }) {
+    if (frames.isEmpty) {
+      throw const BleException(BleErrorCode.emptyPayload, '帧列表为空');
+    }
+    return sendCommand(
+      LittlePeacockFrame.verticalFrames(
+        frames,
+        onTimeMs: onTimeMs,
+        offTimeMs: offTimeMs,
+      ),
+    );
+  }
+
   /// 横向色块（12 色一组，不足补黑）
   Future<void> setHorizontalColors(
     List<Color> colors, {
@@ -253,11 +271,22 @@ class LittlePeacockProtocol extends BleProtocol implements ColorDevice {
     expectReply: true,
   );
 
-  /// 电池电压（毫伏），失败返回 null
   Future<int?> readBatteryMillivolts() async {
-    final data = await queryBattery();
-    if (data == null || data.length < 2) return null;
-    return (data[1] << 8) | data[0];
+    final frame = await queryBattery();
+    if (frame == null) return null;
+    final parsed = LittlePeacockFrame.parse(frame);
+    if (parsed == null) return null;
+
+    final (status, data) = parsed;
+    if (status != 0) {
+      _log('电量查询失败 status=0x${status.toRadixString(16)}');
+      return null;
+    }
+    if (data.length < 2) return null;
+
+    final mv = (data[1] << 8) | data[0];
+    if (mv == 0xFFFF) return null;
+    return mv;
   }
 
   Future<List<int>?> queryChargeStatus() => sendCommand(
@@ -265,11 +294,12 @@ class LittlePeacockProtocol extends BleProtocol implements ColorDevice {
     expectReply: true,
   );
 
-  /// 充电状态原始值，失败返回 null
   Future<int?> readChargeStatus() async {
-    final data = await queryChargeStatus();
-    if (data == null || data.isEmpty) return null;
-    return data[0];
+    final frame = await queryChargeStatus();
+    if (frame == null) return null;
+    final parsed = LittlePeacockFrame.parse(frame);
+    if (parsed == null || parsed.$1 != 0 || parsed.$2.isEmpty) return null;
+    return parsed.$2[0];
   }
 
   Future<List<int>?> querySystemStatus() => sendCommand(
