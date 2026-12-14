@@ -77,18 +77,18 @@ class _PanelSwitcherState extends State<PanelSwitcher> {
   @override
   void didUpdateWidget(PanelSwitcher oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // 设备断开导致面板变少时，把下标拉回有效范围
+    // 设备变化时面板列表会变；不管下标有没有变，都在帧后同步一次当前设备
     final last = widget.panels.length - 1;
     if (last < 0) return;
-    if (_index > last) {
-      _index = last;
-      if (_controller.hasClients) {
+    final clamped = _index > last;
+    if (clamped) _index = last;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (clamped && _controller.hasClients) {
         _controller.jumpToPage(_index);
       }
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _notify();
-      });
-    }
+      _notify();
+    });
   }
 
   @override

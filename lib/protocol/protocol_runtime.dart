@@ -197,6 +197,12 @@ class ProtocolRuntime extends GetxController {
 
   final RxBool broadcastColor = false.obs;
 
+  final StreamController<Color> _colorSent =
+      StreamController<Color>.broadcast();
+
+  /// 每次成功发色（点头像 / 网页 cue）推送一次
+  Stream<Color> get colorSent => _colorSent.stream;
+
   void setBroadcastColor(bool value) {
     if (broadcastColor.value == value) return;
     broadcastColor.value = value;
@@ -204,10 +210,12 @@ class ProtocolRuntime extends GetxController {
   }
 
   /// 按当前模式发色：单设备 → [applyColorToCurrent]，同步 → [applyColorToAll]
-  Future<String?> applyColorByMode(Color color) {
-    return broadcastColor.value
-        ? applyColorToAll(color)
-        : applyColorToCurrent(color);
+  Future<String?> applyColorByMode(Color color) async {
+    final error = broadcastColor.value
+        ? await applyColorToAll(color)
+        : await applyColorToCurrent(color);
+    if (error == null) _colorSent.add(color);
+    return error;
   }
 
   /// 把颜色发给「当前控制设备」。

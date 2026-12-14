@@ -101,6 +101,29 @@ class LittlePeacockFrame {
     offTimeMs: offTimeMs,
   );
 
+  /// 多帧纵向色块：每帧 7 组颜色 + 亮/灭时间，设备按帧循环
+  static List<int> verticalFrames(
+    List<List<Color>> frames, {
+    int onTimeMs = 1000,
+    int offTimeMs = 1000,
+  }) {
+    final on = (onTimeMs / 10).floor().clamp(0, 255);
+    final off = (offTimeMs / 10).floor().clamp(0, 255);
+    final data = <int>[frames.length & 0xFF];
+    for (final frame in frames) {
+      final padded = <Color>[...frame];
+      final pad = (7 - padded.length % 7) % 7;
+      padded.addAll(List<Color>.filled(pad, Colors.black));
+      for (final color in padded) {
+        data.addAll(rgb(color));
+      }
+      data
+        ..add(on)
+        ..add(off);
+    }
+    return build(cmdVerticalColor, data);
+  }
+
   static List<int> horizontalColor(
     List<Color> colors, {
     int onTimeMs = 1000,
